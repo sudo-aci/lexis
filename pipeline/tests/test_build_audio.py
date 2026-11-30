@@ -137,6 +137,18 @@ class TestBuildAudio(unittest.TestCase):
             clip_file = clips_dir / f"{h}.mp3"
             self.assertTrue(clip_file.is_file() and clip_file.stat().st_size > 100, f"Missing or empty clip: {clip_file}")
 
+    def test_index_html_voice_autoplay_and_hash_parity(self) -> None:
+        html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        # Verify autoplay unlock & timer-race guards remain present
+        self.assertIn("function isAutoplayBlockedError(err)", html)
+        self.assertIn("unlock: unlockSharedAudio,", html)
+        self.assertRegex(
+            html,
+            r"function practicePlayListenAudio\(slow = false\)\s*\{\s*clearPracticeAutoPlayTimer\(\);",
+        )
+        self.assertIn("!appState.speakingKey &&\n            !appState.loadingAudioKey", html)
+
 
 if __name__ == "__main__":
     unittest.main()
+

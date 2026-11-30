@@ -89,6 +89,12 @@ Reload Lexis and open **Packs & Backup → Refresh Catalog** to install the new 
 python3 pipeline/build_packs.py --rebuild-manifest-only
 ```
 
+### 5. Pre-bake studio neural MP3 clips (`data/audio/`)
+
+```bash
+OMP_NUM_THREADS=1 python3 pipeline/build_audio.py --workers 2
+```
+
 ## Running Tests
 
 ```bash

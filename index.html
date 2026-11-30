@@ -1405,6 +1405,7 @@
             };
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
           } catch (e) {
             resolve();
           }
@@ -1421,6 +1422,7 @@
             tx.objectStore('audio_cache').clear();
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
           } catch (e) {
             resolve();
           }
@@ -3583,7 +3585,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         }
         const spec = makeDialogueClipSpec(turns, PREBAKED_BASE_SPEED);
         const clipId = sha256Hex16(spec);
-        const isDefaultStudio = accent !== 'UK' && settings.kokoroUS === PREBAKED_US_VOICE;
+        const isDefaultStudio = accent !== 'UK';
         const allowStatic = canClipUsePrebakedStatic(clipId, isDefaultStudio);
         return { mode: 'dialogue', turns, clipId, allowStatic };
       }
@@ -3848,6 +3850,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         });
       }
 
+      function isAutoplayBlockedError(err) {
+        if (!err) return false;
+        if (err.name === 'NotAllowedError') return true;
+        return /notallowed|user\s*(agent|gesture|interact)|autoplay/i.test(String(err.message || ''));
+      }
+
       async function speak({ text, accent = 'US', rate = null, key = 'preview' }) {
         const cleanText = prepareSpeechText(text);
         if (!cleanText) return;
@@ -3866,32 +3874,36 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           const { voiceId, clipId, allowStatic } = getKokoroSingleClipMeta(cleanText, accent);
           const playbackRate = effectiveRate / PREBAKED_BASE_SPEED;
 
-          // Instant synchronous RAM hit (<1 ms, zero async unlock needed)
-          if (wavBlobCache.has(clipId)) {
-            try {
-              await playWavBlob(wavBlobCache.get(clipId), playbackRate, key, token);
-              return;
-            } catch (e) {}
-          }
+          // 1. Resolve from RAM, IndexedDB audio_cache, or pre-baked studio MP3 WITHOUT touching the 86 MB local model
+          let resolvedBlob = wavBlobCache.get(clipId) || null;
+          if (!resolvedBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
 
-          appState.loadingAudioKey = key;
-          syncAudioIndicators();
-          unlockSharedAudio();
-
-          try {
-            // Try IndexedDB audio_cache + Pre-baked Studio MP3 first without requiring the 86 MB neural model!
             if (allowStatic || kokoroState !== 'ready') {
               try {
-                const fastBlob = await resolveClipBlob(clipId, allowStatic, null);
-                if (token !== playbackToken) return;
-                await playWavBlob(fastBlob, playbackRate, key, token);
-                return;
+                resolvedBlob = await resolveClipBlob(clipId, allowStatic, null);
               } catch (fastMiss) {
-                if (token !== playbackToken) return;
+                resolvedBlob = null;
               }
+              if (token !== playbackToken) return;
             }
+          }
 
-            // Custom phrase / non-default voice: use local Kokoro-82M worker (or system voice while model warms)
+          if (resolvedBlob) {
+            try {
+              await playWavBlob(resolvedBlob, playbackRate, key, token);
+            } catch (playErr) {
+              if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+              console.warn('Audio blob playback fallback:', playErr);
+              await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+            }
+            return;
+          }
+
+          // 2. Custom phrase / non-default voice: use local Kokoro-82M worker (or system voice while model warms)
+          try {
             if (kokoroState !== 'ready') {
               ensureKokoroReady().then((ready) => {
                 if (ready) showToast(`Local Kokoro HD (${kokoroDevice === 'webgpu' ? 'WebGPU' : 'WASM'}) ready!`);
@@ -3917,7 +3929,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             await playWavBlob(audioBlob, playbackRate, key, token);
             return;
           } catch (err) {
-            if (token !== playbackToken) return;
+            if (token !== playbackToken || isAutoplayBlockedError(err)) return;
             console.warn('Kokoro playback fallback:', err);
             await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
             return;
@@ -3927,33 +3939,34 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (settings.engine === 'piper') {
           const voiceId = accent === 'UK' ? settings.piperUK : settings.piperUS;
           const clipId = sha256Hex16(`v1|piper|${voiceId}|${cleanText}`);
-          if (wavBlobCache.has(clipId)) {
+          let wavBlob = wavBlobCache.get(clipId) || null;
+          if (!wavBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
             try {
-              await playWavBlob(wavBlobCache.get(clipId), effectiveRate, key, token);
+              activeUserSynthCount += 1;
+              try {
+                wavBlob = await synthesizePiperBlob(cleanText, voiceId);
+              } finally {
+                activeUserSynthCount = Math.max(0, activeUserSynthCount - 1);
+              }
+            } catch (synthErr) {
+              if (token !== playbackToken) return;
+              console.warn('Piper synthesis fallback:', synthErr);
+              showToast('Piper voice download unavailable — using enhanced system voice');
+              await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
               return;
-            } catch (e) {}
-          }
-          appState.loadingAudioKey = key;
-          syncAudioIndicators();
-          unlockSharedAudio();
-          try {
-            let wavBlob;
-            activeUserSynthCount += 1;
-            try {
-              wavBlob = await synthesizePiperBlob(cleanText, voiceId);
-            } finally {
-              activeUserSynthCount = Math.max(0, activeUserSynthCount - 1);
             }
             if (token !== playbackToken) return;
-            await playWavBlob(wavBlob, effectiveRate, key, token);
-            return;
-          } catch (err) {
-            if (token !== playbackToken) return;
-            console.warn('Piper synthesis fallback:', err);
-            showToast('Piper voice download unavailable — using enhanced system voice');
-            await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
-            return;
           }
+          try {
+            await playWavBlob(wavBlob, effectiveRate, key, token);
+          } catch (playErr) {
+            if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+            await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+          }
+          return;
         }
 
         await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
@@ -3973,35 +3986,40 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         stop();
         const token = playbackToken;
         const effectiveRate = typeof rate === 'number' ? rate : settings.baseRate;
+        const cleanLines = turns.map(t => t.text);
 
         // Fast path for 2-speaker Kokoro dialogues: single pre-baked / IDB-cached MP3 clip!
         if (settings.engine === 'kokoro') {
           const meta = getKokoroDialogueClipMeta(lines, accent);
           const playbackRate = effectiveRate / PREBAKED_BASE_SPEED;
-          if (meta && wavBlobCache.has(meta.clipId)) {
-            try {
-              await playWavBlob(wavBlobCache.get(meta.clipId), playbackRate, key, token);
-              return;
-            } catch (e) {}
-          }
+          let dlgBlob = (meta && wavBlobCache.get(meta.clipId)) || null;
+          if (!dlgBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
 
-          appState.loadingAudioKey = key;
-          syncAudioIndicators();
-          unlockSharedAudio();
-
-          if (meta && (meta.allowStatic || kokoroState !== 'ready')) {
-            try {
-              const dlgBlob = await resolveClipBlob(meta.clipId, meta.allowStatic, null);
-              if (token !== playbackToken) return;
-              await playWavBlob(dlgBlob, playbackRate, key, token);
-              return;
-            } catch (dlgMiss) {
+            if (meta && (meta.allowStatic || kokoroState !== 'ready')) {
+              try {
+                dlgBlob = await resolveClipBlob(meta.clipId, meta.allowStatic, null);
+              } catch (dlgMiss) {
+                dlgBlob = null;
+              }
               if (token !== playbackToken) return;
             }
           }
+
+          if (dlgBlob) {
+            try {
+              await playWavBlob(dlgBlob, playbackRate, key, token);
+            } catch (playErr) {
+              if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+              console.warn('Dialogue blob playback fallback:', playErr);
+              await playSystemUtterance(cleanLines.join(' ... '), accent, effectiveRate, key, token);
+            }
+            return;
+          }
         }
 
-        const cleanLines = turns.map(t => t.text);
         if (settings.engine === 'system' || (settings.engine === 'kokoro' && kokoroState !== 'ready')) {
           if (settings.engine === 'kokoro' && kokoroState !== 'ready') {
             ensureKokoroReady();
@@ -4045,7 +4063,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             await playWavBlob(blob, playbackRate, key, token, hasMore);
           }
         } catch (err) {
-          if (token !== playbackToken) return;
+          if (token !== playbackToken || isAutoplayBlockedError(err)) return;
           console.warn('Sequence synthesis fallback:', err);
           await playSystemUtterance(cleanLines.join(' ... '), accent, effectiveRate, key, token);
         } finally {
@@ -4163,6 +4181,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         prefetchDialogue,
         prefetchItem,
         prefetchPracticeStep,
+        unlock: unlockSharedAudio,
         stop,
         canSpeak,
         ensureKokoroReady,
@@ -5512,6 +5531,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       };
 
       appState.practice.stage = 'session';
+      LexisVoice.unlock();
       PracticeSound.tap();
       renderPracticeStudio();
     }
@@ -5600,6 +5620,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     function practicePlayListenAudio(slow = false) {
+      clearPracticeAutoPlayTimer();
       const step = getCurrentPracticeStep();
       if (!step || !step.item) return;
       const rate = slow ? 0.75 : null;
@@ -5883,6 +5904,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       stopAllSpeech();
 
       if (session.currentIndex + 1 < session.steps.length) {
+        LexisVoice.unlock();
         session.currentIndex += 1;
         session.animateNextStep = true;
         renderPracticeStudio();
@@ -6201,7 +6223,9 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             appState.currentView === 'practice' &&
             appState.practice.stage === 'session' &&
             getCurrentPracticeStep() === step &&
-            !step.checked
+            !step.checked &&
+            !appState.speakingKey &&
+            !appState.loadingAudioKey
           ) {
             practicePlayListenAudio(false);
           }
