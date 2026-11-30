@@ -111,6 +111,34 @@ def check_index_html_js(repo_root: Path) -> list[str]:
     return errors
 
 
+def check_inline_event_handlers(repo_root: Path) -> list[str]:
+    """Reject dynamic ${...} interpolation inside inline on* HTML attributes in index.html."""
+    index_path = repo_root / "index.html"
+    if not index_path.is_file():
+        return [f"Missing required file: {index_path}"]
+
+    import re
+
+    errors: list[str] = []
+    attr_pattern = re.compile(
+        r"""\b(on[a-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""",
+        re.IGNORECASE,
+    )
+    text = index_path.read_text(encoding="utf-8")
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        for match in attr_pattern.finditer(line):
+            attr_name = match.group(1)
+            attr_val = match.group(2) if match.group(2) is not None else (match.group(3) or "")
+            if "${" in attr_val:
+                errors.append(
+                    f"index.html line {line_no}: dynamic ${{...}} interpolation is forbidden in inline `{attr_name}` handler; use data-* attributes and delegated listeners."
+                )
+
+    if not errors:
+        print("OK: No dynamic ${...} interpolation in inline HTML event handlers")
+    return errors
+
+
 def check_json_files(repo_root: Path) -> list[str]:
     """Validate JSON syntax of repository config and data files."""
     targets: list[Path] = []
@@ -134,6 +162,81 @@ def check_json_files(repo_root: Path) -> list[str]:
 
     if not errors:
         print(f"OK: {len(targets)} JSON file(s) parsed cleanly")
+    return errors
+
+
+def check_pack_schemas(repo_root: Path) -> list[str]:
+    """Validate card schema integrity and manifest consistency across data/packs/*.json."""
+    errors: list[str] = []
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from pipeline.schema import validate_item, validate_unit_meta  # noqa: WPS433
+
+    manifest_path = repo_root / "data" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    packs = manifest.get("packs")
+    if not isinstance(packs, list) or not packs:
+        return ["data/manifest.json must contain a non-empty 'packs' list"]
+
+    units = manifest.get("units")
+    if not isinstance(units, list) or not units:
+        errors.append("data/manifest.json must contain a non-empty 'units' list")
+    else:
+        seen_unit_ids: set[str] = set()
+        for u_entry in units:
+            if not isinstance(u_entry, dict):
+                errors.append("data/manifest.json 'units' entries must be objects")
+                continue
+            errors.extend(validate_unit_meta(u_entry))
+            uid = str(u_entry.get("id") or "")
+            if uid in seen_unit_ids:
+                errors.append(f"Duplicate unit id '{uid}' in data/manifest.json")
+            seen_unit_ids.add(uid)
+
+    packs_dir = repo_root / "data" / "packs"
+    pack_files = sorted(packs_dir.glob("*.json")) if packs_dir.is_dir() else []
+    if not pack_files:
+        return ["No pack JSON files found in data/packs/"]
+
+    seen_ids: set[str] = set()
+    total_items = 0
+
+    for pfile in pack_files:
+        rel_name = pfile.relative_to(repo_root)
+        doc = json.loads(pfile.read_text(encoding="utf-8"))
+        items = doc.get("items") if isinstance(doc, dict) else None
+        if not isinstance(items, list) or not items:
+            errors.append(f"{rel_name} must contain a non-empty 'items' array")
+            continue
+
+        for item in items:
+            total_items += 1
+            item_errors = validate_item(item)
+            if item_errors:
+                errors.append(
+                    f"{rel_name} item {item.get('id', '<missing-id>')}: {'; '.join(item_errors)}"
+                )
+            iid = str(item.get("id") or "")
+            if iid in seen_ids:
+                errors.append(f"Duplicate item ID '{iid}' in {rel_name}")
+            seen_ids.add(iid)
+
+    manifest_ids = {str(p.get("id")) for p in packs}
+    file_ids = {p.stem for p in pack_files}
+    if manifest_ids != file_ids:
+        errors.append(
+            f"Manifest pack IDs {sorted(manifest_ids)} do not match pack files {sorted(file_ids)}"
+        )
+
+    if manifest.get("totalItems") != total_items:
+        errors.append(
+            f"Manifest totalItems ({manifest.get('totalItems')}) != actual item count ({total_items})"
+        )
+
+    if not errors:
+        print(
+            f"OK: {len(pack_files)} pack file(s), {total_items} schema-valid phrase card(s), and manifest verified"
+        )
     return errors
 
 
@@ -170,7 +273,11 @@ def main(argv: list[str] | None = None) -> int:
 
     errors: list[str] = []
     errors.extend(check_index_html_js(repo_root))
-    errors.extend(check_json_files(repo_root))
+    errors.extend(check_inline_event_handlers(repo_root))
+    json_errors = check_json_files(repo_root)
+    errors.extend(json_errors)
+    if not json_errors:
+        errors.extend(check_pack_schemas(repo_root))
 
     if args.all:
         errors.extend(run_unittest_suite(repo_root, "pipeline/tests"))
