@@ -12,7 +12,7 @@ from pipeline.build_packs import build_sharded_packs, rebuild_manifest
 from pipeline.enrich_llm import enrich_seeds
 from pipeline.ingest_kaikki import ingest_kaikki_file
 from pipeline.ingest_tatoeba import enrich_seed_with_tatoeba, extract_tatoeba_standalone
-from pipeline.schema import dedupe_items, make_stable_id, normalize_item, validate_item
+from pipeline.schema import dedupe_items, make_stable_id, normalize_item, validate_item, validate_unit_meta
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -32,6 +32,24 @@ class TestSchema(unittest.TestCase):
         self.assertIn("___", item["clozeSentence"])
         self.assertEqual(len(item["quizOptions"]), 4)
         self.assertEqual(len(item["quizExplanations"]), 4)
+
+    def test_validate_unit_meta(self) -> None:
+        valid_unit = {
+            "id": "starter-everyday",
+            "unitNumber": 1,
+            "cefr": "B2-C1",
+            "category": "Everyday",
+            "name": "Unit 1 · Everyday Softeners",
+            "description": "High-frequency conversational softeners.",
+            "styleBrief": "Softeners keep speech warm and low-ego.",
+            "cadenceFocus": "Smooth unstressed linking.",
+            "lessonTitles": ["Lesson A", "Lesson B"],
+            "examples": [{"phrase": "that tracks", "upgraded": "Honestly, that tracks.", "flat": "That makes sense."}],
+        }
+        self.assertEqual(validate_unit_meta(valid_unit), [])
+        invalid_unit = {**valid_unit, "unitNumber": 0, "examples": []}
+        errs = validate_unit_meta(invalid_unit)
+        self.assertEqual(len(errs), 2)
 
     def test_dedupe_keeps_richest_entry(self) -> None:
         sparse = normalize_item({"phrase": "touch base", "category": "Workplace"})
@@ -159,6 +177,8 @@ class TestIngestAndShardingPipeline(unittest.TestCase):
 
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(manifest["totalItems"], 3)
+            self.assertEqual(len(manifest["units"]), 3)
+            self.assertTrue(all(validate_unit_meta(u) == [] for u in manifest["units"]))
             self.assertTrue(all(p["sha256"] and p["sizeBytes"] > 0 for p in manifest["packs"]))
 
     def test_tatoeba_standalone_extract(self) -> None:
@@ -180,6 +200,11 @@ class TestRepoPacksIntegrity(unittest.TestCase):
         manifest_path = REPO_ROOT / "data" / "manifest.json"
         self.assertTrue(manifest_path.exists(), "data/manifest.json must exist")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(len(manifest.get("units", [])), len(manifest["packs"]))
+        for idx, unit in enumerate(manifest["units"], start=1):
+            self.assertEqual(validate_unit_meta(unit), [], f"Invalid unit metadata: {unit.get('id')}")
+            self.assertEqual(unit["unitNumber"], idx)
 
         total = 0
         seen_ids: set[str] = set()
@@ -311,6 +336,66 @@ class TestRepoPacksIntegrity(unittest.TestCase):
             self.assertEqual(item["register"], "Slang")
             self.assertEqual(validate_item(item), [])
 
+    def test_index_html_phrase_matching_and_spotlight_rotation(self) -> None:
+        import re
+        import subprocess
+
+        html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        # Ensure mixed-spotlight rotation grades every card and never duplicates 'teach'
+        m_rot = re.search(
+            r"mode === 'mixed-spotlight'\)\s*\{\s*const rot = \[([^\]]+)\];",
+            html,
+        )
+        self.assertIsNotNone(m_rot, "Could not locate mixed-spotlight rotation in index.html")
+        assert m_rot is not None
+        self.assertNotIn("'teach'", m_rot.group(1))
+        self.assertIn("rot[idx % rot.length]", html)
+
+        # Extract normalizeForCompare + phrase-matching JS helpers and run against all 107 shipped items via node
+        m_norm = re.search(r"function normalizeForCompare\(str\)\s*\{.*?\n    \}", html, flags=re.S)
+        m_match = re.search(
+            r"const IRREGULAR_PHRASE_FORMS = \{.*?function checkSandboxDraftContainsPhrase\(draft, item\)\s*\{.*?\n    \}",
+            html,
+            flags=re.S,
+        )
+        self.assertIsNotNone(m_norm)
+        self.assertIsNotNone(m_match)
+        assert m_norm is not None and m_match is not None
+
+        js_harness = f"""
+{m_norm.group(0)}
+{m_match.group(0)}
+const fs = require('fs');
+const path = require('path');
+const packsDir = {json.dumps(str(REPO_ROOT / "data" / "packs"))};
+const files = fs.readdirSync(packsDir).filter(f => f.endsWith('.json')).sort();
+const failures = [];
+let total = 0;
+for (const f of files) {{
+  const doc = JSON.parse(fs.readFileSync(path.join(packsDir, f), 'utf8'));
+  for (const it of doc.items) {{
+    total++;
+    if (!matchesTargetExpression(it.upgraded, it)) failures.push(it.id + ':upgraded');
+    if (!checkSandboxDraftContainsPhrase(it.sandboxSample, it)) failures.push(it.id + ':sandbox');
+    const starter = getCleanStarterPhrase(it);
+    if (!starter || starter.includes('/') || starter.includes('[') || starter.includes('(')) {{
+      failures.push(it.id + ':starter:' + starter);
+    }}
+    if (!checkSandboxDraftContainsPhrase(starter, it)) failures.push(it.id + ':starter-match:' + starter);
+    const variants = extractPhraseMatchVariants(it);
+    if (!variants.length || !matchesTargetExpression(variants[0], it)) failures.push(it.id + ':variant0');
+    if (matchesTargetExpression('I bought fresh apples at the market yesterday.', it)) failures.push(it.id + ':false-pos');
+  }}
+}}
+if (failures.length || total < 100) {{
+  console.error(JSON.stringify({{ total, failures }}));
+  process.exit(1);
+}}
+"""
+        proc = subprocess.run(["node", "-e", js_harness], capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, f"JS phrase matching failed: {proc.stderr or proc.stdout}")
+
 
 if __name__ == "__main__":
     unittest.main()
+

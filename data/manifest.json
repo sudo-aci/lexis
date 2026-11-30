@@ -1,64 +1,224 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-24T07:36:51Z",
+  "generatedAt": "2026-11-30T14:36:07Z",
   "totalItems": 107,
-  "packs": [
+  "units": [
     {
-      "id": "expansion-mastery-c2",
-      "name": "Mastery · C2 Precision & Discourse",
-      "description": "18 natural C2 idioms, executive framing phrases, and inverted/concessive syntax patterns for effortless near-native fluency.",
-      "category": "Mixed",
-      "cefr": "C2",
-      "version": "1.0.0",
-      "source": "Lexis C2 Mastery Pack",
-      "file": "data/packs/expansion-mastery-c2.json",
-      "itemCount": 18,
-      "sizeBytes": 53366,
-      "sha256": "809513f23a2c6556",
-      "default": true
+      "id": "starter-everyday",
+      "unitNumber": 1,
+      "cefr": "B2-C1",
+      "category": "Everyday",
+      "name": "Unit 1 · Everyday Softeners & Reactions",
+      "description": "High-frequency conversational softeners, natural agreement cues, and low-pressure plans.",
+      "styleBrief": "Native speakers rarely state blunt opinions or rigid plans with friends. Phrases like 'for what it's worth' and 'let's play it by ear' keep everyday English warm, low-ego, and collaborative.",
+      "cadenceFocus": "Link unstressed function words smoothly ('for what it's worth' -> /fə wɒt ɪts wɜːθ/) and drop pitch gently at the end of softeners.",
+      "lessonTitles": [
+        "Warm Softeners & Low-Ego Advice",
+        "Quick Reactions & Flexible Plans",
+        "Graceful Recovery & Everyday Flow"
+      ],
+      "examples": [
+        {
+          "phrase": "for what it's worth",
+          "upgraded": "For what it's worth, I think you'd thrive in that role.",
+          "flat": "Maybe my opinion isn't important, but I think you should take the job."
+        },
+        {
+          "phrase": "that tracks",
+          "upgraded": "Honestly, that tracks—he's always been obsessed with punctual arrivals.",
+          "flat": "Yes, that makes complete sense considering what I know about him."
+        }
+      ]
     },
     {
-      "id": "mastery-c2-slang-casual",
-      "name": "Mastery · C2 Slang, Casual & Modern Work",
-      "description": "15 natural C2 slang, casual everyday, and modern office expressions—real spoken English without textbook stiffness.",
-      "category": "Mixed",
-      "cefr": "C2",
-      "version": "1.0.0",
-      "source": "Lexis C2 Slang & Casual Pack",
-      "file": "data/packs/mastery-c2-slang-casual.json",
-      "itemCount": 15,
-      "sizeBytes": 44385,
-      "sha256": "50a56676d124c603",
-      "default": true
-    },
-    {
-      "id": "expansion-precision-c1",
-      "name": "Expansion · Precision & Pushback (C1)",
-      "description": "12 high-leverage idioms, soft pushback phrases, and natural discourse patterns for fluent English.",
-      "category": "Mixed",
-      "cefr": "C1",
-      "version": "1.0.0",
-      "source": "Lexis Expansion Pack",
-      "file": "data/packs/expansion-precision-c1.json",
-      "itemCount": 12,
-      "sizeBytes": 34371,
-      "sha256": "b669a5dd05d3a6ff",
-      "default": true
+      "id": "starter-workplace",
+      "unitNumber": 2,
+      "cefr": "B2-C1",
+      "category": "Workplace",
+      "name": "Unit 2 · Diplomatic Modern Workplace",
+      "description": "Crisp Slack, meeting, and alignment phrasing without stiff corporate jargon.",
+      "styleBrief": "Modern US/UK product and engineering teams favor collaborative action verbs ('flag early', 'sanity-check', 'push back on', 'loop in') over stiff memo language ('inform you in advance').",
+      "cadenceFocus": "Stress the particle in workplace phrasal verbs ('push BACK on', 'loop Sarah IN') while keeping the surrounding clause brisk and conversational.",
+      "lessonTitles": [
+        "Flagging Risks & Diplomatic Pushback",
+        "Alignment, Sanity-Checks & Scope",
+        "Async Slack & Smooth Follow-Ups"
+      ],
+      "examples": [
+        {
+          "phrase": "to flag [something] early",
+          "upgraded": "Just flagging this early—the API integration might slip by a couple of days.",
+          "flat": "I want to inform you in advance about a potential deadline delay."
+        },
+        {
+          "phrase": "let's sanity-check this",
+          "upgraded": "Before we send this to the client, let's sanity-check the pricing table.",
+          "flat": "Let's review these numbers together to make sure there is no mistake."
+        }
+      ]
     },
     {
       "id": "starter-syntax",
-      "name": "Starter · Syntax & Flow",
-      "description": "5 native-sounding sentence structures, clefts, and discourse pivots.",
-      "category": "Syntax",
+      "unitNumber": 3,
       "cefr": "C1",
-      "version": "1.0.0",
-      "source": "Lexis Curated Starter",
-      "file": "data/packs/starter-syntax.json",
-      "itemCount": 5,
-      "sizeBytes": 17175,
-      "sha256": "0624ad9a19e22c74",
-      "default": true
+      "category": "Syntax",
+      "name": "Unit 3 · Native Syntax & Discourse Pivots",
+      "description": "Wh-clefts, concessive 'Much as...' openings, and past-continuous diplomatic framing.",
+      "styleBrief": "Moving from B2 to C1 isn't just vocabulary—it's information packaging. Wh-clefts ('What struck me most was...') spotlight your key point, while 'I was hoping we could...' softens requests effortlessly.",
+      "cadenceFocus": "Pause briefly after a fronted cleft or concessive clause so the main clause lands with calm, deliberate emphasis.",
+      "lessonTitles": [
+        "Clefts, Concessives & Diplomatic Framing"
+      ],
+      "examples": [
+        {
+          "phrase": "What struck me most was...",
+          "upgraded": "What struck me most was how calm everyone stayed throughout the migration.",
+          "flat": "The thing that impressed me most was how calm the team stayed."
+        },
+        {
+          "phrase": "Much as I appreciate...",
+          "upgraded": "Much as I appreciate the idea, I think starting with a smaller pilot is safer.",
+          "flat": "Even though I appreciate your idea, a smaller pilot is safer right now."
+        }
+      ]
     },
+    {
+      "id": "expansion-precision-c1",
+      "unitNumber": 4,
+      "cefr": "C1",
+      "category": "Mixed",
+      "name": "Unit 4 · Precision Framing & Perspective",
+      "description": "High-leverage C1 idioms for hedging, weighing trade-offs, and big-picture perspective.",
+      "styleBrief": "Fluent C1 speakers signal epistemic confidence—marking rough estimates with 'off the top of my head', skepticism with 'take it with a grain of salt', and perspective with 'in the grand scheme of things'.",
+      "cadenceFocus": "Deliver multi-word prepositional chunks ('off the top of my head', 'in the grand scheme of things') as a single rhythmic breath group.",
+      "lessonTitles": [
+        "Hedging & Healthy Skepticism",
+        "Weighing Trade-Offs & Big Picture",
+        "Nuanced Pushback & Clarity"
+      ],
+      "examples": [
+        {
+          "phrase": "take it with a grain of salt",
+          "upgraded": "I'd take those early reviews with a grain of salt—most of them are from day one.",
+          "flat": "You shouldn't completely believe those early reviews because they may be exaggerated."
+        },
+        {
+          "phrase": "off the top of my head",
+          "upgraded": "Off the top of my head, I think the last train is around 6:15.",
+          "flat": "Without checking my notes first, I think the last train leaves at 6:15."
+        }
+      ]
+    },
+    {
+      "id": "mastery-current-native-slang",
+      "unitNumber": 5,
+      "cefr": "C1",
+      "category": "Everyday",
+      "name": "Unit 5 · Current Spoken & Everyday Slang",
+      "description": "Mainstream casual expressions native speakers use daily in group chats, coffee runs, and hangouts.",
+      "styleBrief": "Casual spoken English relies on quick, understated social signals ('my bad', 'no worries', 'the vibe was off', 'bail last minute'). Use these in chats, coffee breaks, and relaxed team banter—not formal legal docs.",
+      "cadenceFocus": "Keep vowels relaxed and conversational; casual idioms sound unnatural if over-enunciated word by word.",
+      "lessonTitles": [
+        "Quick Apologies, Vibes & Plans",
+        "Everyday Reactions & Group Chats",
+        "Casual Storytelling & Social Nuance"
+      ],
+      "examples": [
+        {
+          "phrase": "my bad",
+          "upgraded": "Oh, my bad—I sent you the wrong link. Here's the actual one.",
+          "flat": "I apologize, sending the wrong link was entirely my mistake."
+        },
+        {
+          "phrase": "to bail (on someone)",
+          "upgraded": "I hate to bail on you last minute, but I'm coming down with something.",
+          "flat": "I hate canceling our plans at the last minute, but I feel sick."
+        }
+      ]
+    },
+    {
+      "id": "expansion-mastery-c2",
+      "unitNumber": 6,
+      "cefr": "C2",
+      "category": "Mixed",
+      "name": "Unit 6 · C2 Executive Precision & Discourse",
+      "description": "Near-native C2 idioms, decisive framing, and effortless rhetorical control.",
+      "styleBrief": "At C2, idioms compress complex judgments into three or four crisp words: 'a moot point' closes an obsolete debate, 'for all intents and purposes' separates practical reality from paperwork, and 'take it in stride' signals poise.",
+      "cadenceFocus": "Contrast crisp consonant emphasis on decisive idioms ('NOT by a LONG shot', 'a MOOT point') with calm, measured pacing.",
+      "lessonTitles": [
+        "Decisive Judgments & Practical Reality",
+        "Executive Framing & Subtle Contrast",
+        "Poise, Nuance & C2 Idiomatic Control"
+      ],
+      "examples": [
+        {
+          "phrase": "a moot point",
+          "upgraded": "Whether we take the highway or the coastal road is a moot point now—the ferry's sold out.",
+          "flat": "Debating which route to take doesn't matter anymore because the ferry is full."
+        },
+        {
+          "phrase": "for all intents and purposes",
+          "upgraded": "The contract isn't notarized until Monday, but for all intents and purposes, the studio is ours.",
+          "flat": "Even though it isn't official on paper yet, in practice the studio is already ours."
+        }
+      ]
+    },
+    {
+      "id": "mastery-c2-slang-casual",
+      "unitNumber": 7,
+      "cefr": "C2",
+      "category": "Mixed",
+      "name": "Unit 7 · C2 Casual & Modern Office Idioms",
+      "description": "Effortless C2 casual speech and sharp modern office expressions without textbook stiffness.",
+      "styleBrief": "Modern C2 fluency means reading social context ('read the room'), qualifying feelings lightly ('low-key relieved'), and spotlighting underrated ideas ('don't sleep on...') with natural comedic and conversational timing.",
+      "cadenceFocus": "Use slight pitch lift on 'low-key' and crisp imperative rhythm on 'read the room' and 'don't sleep on...'.",
+      "lessonTitles": [
+        "Subtle Reactions & Social Radar",
+        "Modern Office Wit & Pushback",
+        "Effortless Colloquial Flow"
+      ],
+      "examples": [
+        {
+          "phrase": "low-key",
+          "upgraded": "I'm low-key relieved they pushed the review to Monday—my Friday was already packed.",
+          "flat": "I am quietly a bit relieved that they postponed the review until Monday."
+        },
+        {
+          "phrase": "read the room",
+          "upgraded": "He started pitching his side hustle right after the layoff news—seriously, read the room.",
+          "flat": "He failed to notice the tense mood of the group and spoke at the wrong moment."
+        }
+      ]
+    },
+    {
+      "id": "mastery-modern-slang-c2",
+      "unitNumber": 8,
+      "cefr": "C2",
+      "category": "Everyday",
+      "name": "Unit 8 · Modern IRL Speech & Colloquialisms",
+      "description": "Current podcast, text, and IRL colloquialisms ('locked in', 'cooked', 'mid', 'rent-free').",
+      "styleBrief": "Recognizing—and selectively using—current spoken colloquialisms keeps podcasts, stand-up, social threads, and younger native banter 100% transparent without ever feeling lost.",
+      "cadenceFocus": "Punchy two-syllable stress ('LOCKED IN', 'RENT-FREE') and dry deadpan delivery on understatement words like 'mid' and 'cooked'.",
+      "lessonTitles": [
+        "Focus, Stakes & Honest Ratings",
+        "Vivid Reactions & Podcast Speech",
+        "Modern Banter & Cultural Fluency"
+      ],
+      "examples": [
+        {
+          "phrase": "locked in",
+          "upgraded": "Phone's on Do Not Disturb, noise-canceling on—I'm fully locked in until five.",
+          "flat": "I am completely focused with zero distractions until five o'clock."
+        },
+        {
+          "phrase": "living rent-free in my head",
+          "upgraded": "That one awkward joke I told in 2022 still lives rent-free in my head.",
+          "flat": "I still cannot stop thinking about that awkward comment from years ago."
+        }
+      ]
+    }
+  ],
+  "packs": [
     {
       "id": "starter-everyday",
       "name": "Starter · Everyday English",
@@ -71,7 +231,8 @@
       "itemCount": 16,
       "sizeBytes": 48938,
       "sha256": "b483aa651c19fab8",
-      "default": true
+      "default": true,
+      "unitNumber": 1
     },
     {
       "id": "starter-workplace",
@@ -85,7 +246,38 @@
       "itemCount": 15,
       "sizeBytes": 46775,
       "sha256": "831fc7380d81d453",
-      "default": true
+      "default": true,
+      "unitNumber": 2
+    },
+    {
+      "id": "starter-syntax",
+      "name": "Starter · Syntax & Flow",
+      "description": "5 native-sounding sentence structures, clefts, and discourse pivots.",
+      "category": "Syntax",
+      "cefr": "C1",
+      "version": "1.0.0",
+      "source": "Lexis Curated Starter",
+      "file": "data/packs/starter-syntax.json",
+      "itemCount": 5,
+      "sizeBytes": 17175,
+      "sha256": "0624ad9a19e22c74",
+      "default": true,
+      "unitNumber": 3
+    },
+    {
+      "id": "expansion-precision-c1",
+      "name": "Expansion · Precision & Pushback (C1)",
+      "description": "12 high-leverage idioms, soft pushback phrases, and natural discourse patterns for fluent English.",
+      "category": "Mixed",
+      "cefr": "C1",
+      "version": "1.0.0",
+      "source": "Lexis Expansion Pack",
+      "file": "data/packs/expansion-precision-c1.json",
+      "itemCount": 12,
+      "sizeBytes": 34371,
+      "sha256": "b669a5dd05d3a6ff",
+      "default": true,
+      "unitNumber": 4
     },
     {
       "id": "mastery-current-native-slang",
@@ -99,7 +291,38 @@
       "itemCount": 14,
       "sizeBytes": 43593,
       "sha256": "6b3e3332aba7ae40",
-      "default": true
+      "default": true,
+      "unitNumber": 5
+    },
+    {
+      "id": "expansion-mastery-c2",
+      "name": "Mastery · C2 Precision & Discourse",
+      "description": "18 natural C2 idioms, executive framing phrases, and inverted/concessive syntax patterns for effortless near-native fluency.",
+      "category": "Mixed",
+      "cefr": "C2",
+      "version": "1.0.0",
+      "source": "Lexis C2 Mastery Pack",
+      "file": "data/packs/expansion-mastery-c2.json",
+      "itemCount": 18,
+      "sizeBytes": 53366,
+      "sha256": "809513f23a2c6556",
+      "default": true,
+      "unitNumber": 6
+    },
+    {
+      "id": "mastery-c2-slang-casual",
+      "name": "Mastery · C2 Slang, Casual & Modern Work",
+      "description": "15 natural C2 slang, casual everyday, and modern office expressions—real spoken English without textbook stiffness.",
+      "category": "Mixed",
+      "cefr": "C2",
+      "version": "1.0.0",
+      "source": "Lexis C2 Slang & Casual Pack",
+      "file": "data/packs/mastery-c2-slang-casual.json",
+      "itemCount": 15,
+      "sizeBytes": 44385,
+      "sha256": "50a56676d124c603",
+      "default": true,
+      "unitNumber": 7
     },
     {
       "id": "mastery-modern-slang-c2",
@@ -113,7 +336,8 @@
       "itemCount": 12,
       "sizeBytes": 37695,
       "sha256": "93852e79a1355245",
-      "default": true
+      "default": true,
+      "unitNumber": 8
     }
   ]
 }

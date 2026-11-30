@@ -617,6 +617,24 @@ class TestVerifyRepo(unittest.TestCase):
             self.assertIn(".agents/environment.json", errors[0])
             self.assertIn("data/manifest.json", errors[1])
 
+    def test_check_inline_event_handlers_rejects_dynamic_interpolation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_text(
+                '<html><body><button onclick="doThing(\'${item.id}\')">Bad</button></body></html>',
+                encoding="utf-8",
+            )
+            errors = verify_repo.check_inline_event_handlers(root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("forbidden in inline `onclick`", errors[0])
+
+            (root / "index.html").write_text(
+                '<html><body><button data-action="do-thing" data-id="1">Clean</button></body></html>',
+                encoding="utf-8",
+            )
+            self.assertEqual(verify_repo.check_inline_event_handlers(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()
+
