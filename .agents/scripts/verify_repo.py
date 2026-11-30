@@ -126,6 +126,10 @@ def check_json_files(repo_root: Path) -> list[str]:
     if packs_dir.is_dir():
         targets.extend(sorted(packs_dir.glob("*.json")))
 
+    audio_manifest = repo_root / "data" / "audio" / "manifest.json"
+    if audio_manifest.exists():
+        targets.append(audio_manifest)
+
     for path in targets:
         try:
             json.loads(path.read_text(encoding="utf-8"))
