@@ -333,3 +333,35 @@ def dedupe_items(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         elif richness_score(item) > richness_score(chosen[key]):
             chosen[key] = item
     return [chosen[k] for k in order]
+
+
+def validate_unit_meta(unit: dict[str, Any]) -> list[str]:
+    """Validate a curriculum unit entry in data/manifest.json."""
+    errors: list[str] = []
+    if not isinstance(unit, dict):
+        return ["Unit entry must be a JSON object"]
+
+    for key in ("id", "cefr", "category", "name", "description", "styleBrief", "cadenceFocus"):
+        val = unit.get(key)
+        if not isinstance(val, str) or not val.strip():
+            errors.append(f"Unit '{unit.get('id', '<unknown>')}': missing or empty string '{key}'")
+
+    unit_num = unit.get("unitNumber")
+    if not isinstance(unit_num, int) or unit_num < 1:
+        errors.append(f"Unit '{unit.get('id', '<unknown>')}': 'unitNumber' must be a positive integer")
+
+    examples = unit.get("examples")
+    if not isinstance(examples, list) or len(examples) == 0:
+        errors.append(f"Unit '{unit.get('id', '<unknown>')}': 'examples' must be a non-empty list")
+    else:
+        for idx, ex in enumerate(examples):
+            if not isinstance(ex, dict) or not str(ex.get("upgraded") or "").strip():
+                errors.append(f"Unit '{unit.get('id', '<unknown>')}': examples[{idx}] must include 'upgraded'")
+
+    lesson_titles = unit.get("lessonTitles")
+    if lesson_titles is not None:
+        if not isinstance(lesson_titles, list) or not all(isinstance(t, str) and t.strip() for t in lesson_titles):
+            errors.append(f"Unit '{unit.get('id', '<unknown>')}': 'lessonTitles' must be a list of non-empty strings")
+
+    return errors
+

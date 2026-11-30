@@ -30,7 +30,220 @@ from typing import Any, Iterable
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pipeline.schema import dedupe_items, normalize_item, validate_item
+from pipeline.schema import dedupe_items, normalize_cefr, normalize_item, validate_item
+
+
+CURATED_UNIT_ORDER: list[str] = [
+    "starter-everyday",
+    "starter-workplace",
+    "starter-syntax",
+    "expansion-precision-c1",
+    "mastery-current-native-slang",
+    "expansion-mastery-c2",
+    "mastery-c2-slang-casual",
+    "mastery-modern-slang-c2",
+]
+
+CURATED_UNIT_SPECS: dict[str, dict[str, Any]] = {
+    "starter-everyday": {
+        "cefr": "B2-C1",
+        "category": "Everyday",
+        "name": "Unit 1 · Everyday Softeners & Reactions",
+        "description": "High-frequency conversational softeners, natural agreement cues, and low-pressure plans.",
+        "styleBrief": "Native speakers rarely state blunt opinions or rigid plans with friends. Phrases like 'for what it's worth' and 'let's play it by ear' keep everyday English warm, low-ego, and collaborative.",
+        "cadenceFocus": "Link unstressed function words smoothly ('for what it's worth' -> /fə wɒt ɪts wɜːθ/) and drop pitch gently at the end of softeners.",
+        "lessonTitles": [
+            "Warm Softeners & Low-Ego Advice",
+            "Quick Reactions & Flexible Plans",
+            "Graceful Recovery & Everyday Flow",
+        ],
+        "examples": [
+            {
+                "phrase": "for what it's worth",
+                "upgraded": "For what it's worth, I think you'd thrive in that role.",
+                "flat": "Maybe my opinion isn't important, but I think you should take the job.",
+            },
+            {
+                "phrase": "that tracks",
+                "upgraded": "Honestly, that tracks—he's always been obsessed with punctual arrivals.",
+                "flat": "Yes, that makes complete sense considering what I know about him.",
+            },
+        ],
+    },
+    "starter-workplace": {
+        "cefr": "B2-C1",
+        "category": "Workplace",
+        "name": "Unit 2 · Diplomatic Modern Workplace",
+        "description": "Crisp Slack, meeting, and alignment phrasing without stiff corporate jargon.",
+        "styleBrief": "Modern US/UK product and engineering teams favor collaborative action verbs ('flag early', 'sanity-check', 'push back on', 'loop in') over stiff memo language ('inform you in advance').",
+        "cadenceFocus": "Stress the particle in workplace phrasal verbs ('push BACK on', 'loop Sarah IN') while keeping the surrounding clause brisk and conversational.",
+        "lessonTitles": [
+            "Flagging Risks & Diplomatic Pushback",
+            "Alignment, Sanity-Checks & Scope",
+            "Async Slack & Smooth Follow-Ups",
+        ],
+        "examples": [
+            {
+                "phrase": "to flag [something] early",
+                "upgraded": "Just flagging this early—the API integration might slip by a couple of days.",
+                "flat": "I want to inform you in advance about a potential deadline delay.",
+            },
+            {
+                "phrase": "let's sanity-check this",
+                "upgraded": "Before we send this to the client, let's sanity-check the pricing table.",
+                "flat": "Let's review these numbers together to make sure there is no mistake.",
+            },
+        ],
+    },
+    "starter-syntax": {
+        "cefr": "C1",
+        "category": "Syntax",
+        "name": "Unit 3 · Native Syntax & Discourse Pivots",
+        "description": "Wh-clefts, concessive 'Much as...' openings, and past-continuous diplomatic framing.",
+        "styleBrief": "Moving from B2 to C1 isn't just vocabulary—it's information packaging. Wh-clefts ('What struck me most was...') spotlight your key point, while 'I was hoping we could...' softens requests effortlessly.",
+        "cadenceFocus": "Pause briefly after a fronted cleft or concessive clause so the main clause lands with calm, deliberate emphasis.",
+        "lessonTitles": [
+            "Clefts, Concessives & Diplomatic Framing",
+        ],
+        "examples": [
+            {
+                "phrase": "What struck me most was...",
+                "upgraded": "What struck me most was how calm everyone stayed throughout the migration.",
+                "flat": "The thing that impressed me most was how calm the team stayed.",
+            },
+            {
+                "phrase": "Much as I appreciate...",
+                "upgraded": "Much as I appreciate the idea, I think starting with a smaller pilot is safer.",
+                "flat": "Even though I appreciate your idea, a smaller pilot is safer right now.",
+            },
+        ],
+    },
+    "expansion-precision-c1": {
+        "cefr": "C1",
+        "category": "Mixed",
+        "name": "Unit 4 · Precision Framing & Perspective",
+        "description": "High-leverage C1 idioms for hedging, weighing trade-offs, and big-picture perspective.",
+        "styleBrief": "Fluent C1 speakers signal epistemic confidence—marking rough estimates with 'off the top of my head', skepticism with 'take it with a grain of salt', and perspective with 'in the grand scheme of things'.",
+        "cadenceFocus": "Deliver multi-word prepositional chunks ('off the top of my head', 'in the grand scheme of things') as a single rhythmic breath group.",
+        "lessonTitles": [
+            "Hedging & Healthy Skepticism",
+            "Weighing Trade-Offs & Big Picture",
+            "Nuanced Pushback & Clarity",
+        ],
+        "examples": [
+            {
+                "phrase": "take it with a grain of salt",
+                "upgraded": "I'd take those early reviews with a grain of salt—most of them are from day one.",
+                "flat": "You shouldn't completely believe those early reviews because they may be exaggerated.",
+            },
+            {
+                "phrase": "off the top of my head",
+                "upgraded": "Off the top of my head, I think the last train is around 6:15.",
+                "flat": "Without checking my notes first, I think the last train leaves at 6:15.",
+            },
+        ],
+    },
+    "mastery-current-native-slang": {
+        "cefr": "C1",
+        "category": "Everyday",
+        "name": "Unit 5 · Current Spoken & Everyday Slang",
+        "description": "Mainstream casual expressions native speakers use daily in group chats, coffee runs, and hangouts.",
+        "styleBrief": "Casual spoken English relies on quick, understated social signals ('my bad', 'no worries', 'the vibe was off', 'bail last minute'). Use these in chats, coffee breaks, and relaxed team banter—not formal legal docs.",
+        "cadenceFocus": "Keep vowels relaxed and conversational; casual idioms sound unnatural if over-enunciated word by word.",
+        "lessonTitles": [
+            "Quick Apologies, Vibes & Plans",
+            "Everyday Reactions & Group Chats",
+            "Casual Storytelling & Social Nuance",
+        ],
+        "examples": [
+            {
+                "phrase": "my bad",
+                "upgraded": "Oh, my bad—I sent you the wrong link. Here's the actual one.",
+                "flat": "I apologize, sending the wrong link was entirely my mistake.",
+            },
+            {
+                "phrase": "to bail (on someone)",
+                "upgraded": "I hate to bail on you last minute, but I'm coming down with something.",
+                "flat": "I hate canceling our plans at the last minute, but I feel sick.",
+            },
+        ],
+    },
+    "expansion-mastery-c2": {
+        "cefr": "C2",
+        "category": "Mixed",
+        "name": "Unit 6 · C2 Executive Precision & Discourse",
+        "description": "Near-native C2 idioms, decisive framing, and effortless rhetorical control.",
+        "styleBrief": "At C2, idioms compress complex judgments into three or four crisp words: 'a moot point' closes an obsolete debate, 'for all intents and purposes' separates practical reality from paperwork, and 'take it in stride' signals poise.",
+        "cadenceFocus": "Contrast crisp consonant emphasis on decisive idioms ('NOT by a LONG shot', 'a MOOT point') with calm, measured pacing.",
+        "lessonTitles": [
+            "Decisive Judgments & Practical Reality",
+            "Executive Framing & Subtle Contrast",
+            "Poise, Nuance & C2 Idiomatic Control",
+        ],
+        "examples": [
+            {
+                "phrase": "a moot point",
+                "upgraded": "Whether we take the highway or the coastal road is a moot point now—the ferry's sold out.",
+                "flat": "Debating which route to take doesn't matter anymore because the ferry is full.",
+            },
+            {
+                "phrase": "for all intents and purposes",
+                "upgraded": "The contract isn't notarized until Monday, but for all intents and purposes, the studio is ours.",
+                "flat": "Even though it isn't official on paper yet, in practice the studio is already ours.",
+            },
+        ],
+    },
+    "mastery-c2-slang-casual": {
+        "cefr": "C2",
+        "category": "Mixed",
+        "name": "Unit 7 · C2 Casual & Modern Office Idioms",
+        "description": "Effortless C2 casual speech and sharp modern office expressions without textbook stiffness.",
+        "styleBrief": "Modern C2 fluency means reading social context ('read the room'), qualifying feelings lightly ('low-key relieved'), and spotlighting underrated ideas ('don't sleep on...') with natural comedic and conversational timing.",
+        "cadenceFocus": "Use slight pitch lift on 'low-key' and crisp imperative rhythm on 'read the room' and 'don't sleep on...'.",
+        "lessonTitles": [
+            "Subtle Reactions & Social Radar",
+            "Modern Office Wit & Pushback",
+            "Effortless Colloquial Flow",
+        ],
+        "examples": [
+            {
+                "phrase": "low-key",
+                "upgraded": "I'm low-key relieved they pushed the review to Monday—my Friday was already packed.",
+                "flat": "I am quietly a bit relieved that they postponed the review until Monday.",
+            },
+            {
+                "phrase": "read the room",
+                "upgraded": "He started pitching his side hustle right after the layoff news—seriously, read the room.",
+                "flat": "He failed to notice the tense mood of the group and spoke at the wrong moment.",
+            },
+        ],
+    },
+    "mastery-modern-slang-c2": {
+        "cefr": "C2",
+        "category": "Everyday",
+        "name": "Unit 8 · Modern IRL Speech & Colloquialisms",
+        "description": "Current podcast, text, and IRL colloquialisms ('locked in', 'cooked', 'mid', 'rent-free').",
+        "styleBrief": "Recognizing—and selectively using—current spoken colloquialisms keeps podcasts, stand-up, social threads, and younger native banter 100% transparent without ever feeling lost.",
+        "cadenceFocus": "Punchy two-syllable stress ('LOCKED IN', 'RENT-FREE') and dry deadpan delivery on understatement words like 'mid' and 'cooked'.",
+        "lessonTitles": [
+            "Focus, Stakes & Honest Ratings",
+            "Vivid Reactions & Podcast Speech",
+            "Modern Banter & Cultural Fluency",
+        ],
+        "examples": [
+            {
+                "phrase": "locked in",
+                "upgraded": "Phone's on Do Not Disturb, noise-canceling on—I'm fully locked in until five.",
+                "flat": "I am completely focused with zero distractions until five o'clock.",
+            },
+            {
+                "phrase": "living rent-free in my head",
+                "upgraded": "That one awkward joke I told in 2022 still lives rent-free in my head.",
+                "flat": "I still cannot stop thinking about that awkward comment from years ago.",
+            },
+        ],
+    },
+}
 
 
 def slugify(text: str) -> str:
@@ -90,6 +303,60 @@ def write_pack_file(
     return out_path
 
 
+def _build_unit_entry(
+    pack_id: str,
+    unit_number: int,
+    pack_entry: dict[str, Any],
+    items: list[dict[str, Any]],
+    old_units_by_id: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    if pack_id in CURATED_UNIT_SPECS:
+        spec = CURATED_UNIT_SPECS[pack_id]
+        return {
+            "id": pack_id,
+            "unitNumber": unit_number,
+            "cefr": spec["cefr"],
+            "category": spec["category"],
+            "name": spec["name"],
+            "description": spec["description"],
+            "styleBrief": spec["styleBrief"],
+            "cadenceFocus": spec["cadenceFocus"],
+            "lessonTitles": list(spec["lessonTitles"]),
+            "examples": [dict(ex) for ex in spec["examples"]],
+        }
+
+    if pack_id in old_units_by_id:
+        preserved = dict(old_units_by_id[pack_id])
+        preserved["unitNumber"] = unit_number
+        return preserved
+
+    sample_examples = [
+        {
+            "phrase": str(it.get("phrase") or ""),
+            "upgraded": str(it.get("upgraded") or it.get("phrase") or ""),
+            "flat": str(it.get("flat") or ""),
+        }
+        for it in items[:2]
+        if it.get("upgraded") or it.get("phrase")
+    ] or [{"phrase": pack_entry["name"], "upgraded": pack_entry["name"], "flat": pack_entry["description"]}]
+
+    clean_name = re.sub(r"^Unit\s+\d+\s*·\s*", "", str(pack_entry["name"])).strip()
+    return {
+        "id": pack_id,
+        "unitNumber": unit_number,
+        "cefr": normalize_cefr(pack_entry.get("cefr"), default="B2-C1"),
+        "category": str(pack_entry.get("category") or "Mixed"),
+        "name": f"Unit {unit_number} · {clean_name}",
+        "description": str(pack_entry.get("description") or f"Curated {pack_entry.get('cefr', 'B2-C1')} expressions."),
+        "styleBrief": str(
+            pack_entry.get("description")
+            or "Focus on natural register, collocations, and upgrading flat textbook sentences."
+        ),
+        "cadenceFocus": "Compare US and UK playback at 1.0x and 0.75x slow pace to internalize natural stress and linking.",
+        "examples": sample_examples,
+    }
+
+
 def rebuild_manifest(
     packs_dir: Path,
     manifest_path: Path,
@@ -97,16 +364,21 @@ def rebuild_manifest(
     default_pack_ids: set[str] | None = None,
     web_prefix: str = "data/packs",
 ) -> dict[str, Any]:
-    """Scan all *.json packs in packs_dir and write a fresh data/manifest.json preserving default flags."""
-    existing_defaults: set[str] = set()
-    existing_order: list[str] = []
+    """Scan all *.json packs in packs_dir and write a fresh data/manifest.json preserving default flags and units."""
+    existing_defaults: set[str] = set(CURATED_UNIT_SPECS.keys())
+    existing_order: list[str] = list(CURATED_UNIT_ORDER)
+    old_units_by_id: dict[str, dict[str, Any]] = {}
     if manifest_path.exists():
         try:
             old = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for u in old.get("units") or []:
+                if isinstance(u, dict) and u.get("id"):
+                    old_units_by_id[str(u["id"])] = u
             for p in old.get("packs") or []:
                 pid = p.get("id")
                 if pid:
-                    existing_order.append(pid)
+                    if pid not in existing_order:
+                        existing_order.append(pid)
                     if p.get("default"):
                         existing_defaults.add(pid)
         except json.JSONDecodeError:
@@ -116,6 +388,7 @@ def rebuild_manifest(
         existing_defaults.update(default_pack_ids)
 
     pack_entries: dict[str, dict[str, Any]] = {}
+    pack_items_map: dict[str, list[dict[str, Any]]] = {}
     for pfile in sorted(packs_dir.glob("*.json")):
         raw = pfile.read_bytes()
         doc = json.loads(raw.decode("utf-8"))
@@ -123,6 +396,7 @@ def rebuild_manifest(
         items = doc.get("items") or []
         pack_id = str(meta.get("id") or pfile.stem)
         is_default = pack_id in existing_defaults or pack_id.startswith(("starter-", "mastery-"))
+        pack_items_map[pack_id] = items
         pack_entries[pack_id] = {
             "id": pack_id,
             "name": str(meta.get("name") or pack_id),
@@ -138,7 +412,7 @@ def rebuild_manifest(
             "default": is_default,
         }
 
-    # Keep starter packs first, then previously ordered packs, then newly added packs alphabetically
+    # Order progressive curated curriculum units first (B2-C1 -> C1 -> C2), then any additional packs
     ordered_ids: list[str] = []
     for pid in existing_order:
         if pid in pack_entries and pid not in ordered_ids:
@@ -147,11 +421,21 @@ def rebuild_manifest(
         if pid not in ordered_ids:
             ordered_ids.append(pid)
 
-    ordered_packs = [pack_entries[pid] for pid in ordered_ids]
+    ordered_units: list[dict[str, Any]] = []
+    ordered_packs: list[dict[str, Any]] = []
+    for idx, pid in enumerate(ordered_ids, start=1):
+        p_entry = dict(pack_entries[pid])
+        p_entry["unitNumber"] = idx
+        ordered_packs.append(p_entry)
+        ordered_units.append(
+            _build_unit_entry(pid, idx, p_entry, pack_items_map.get(pid, []), old_units_by_id)
+        )
+
     manifest = {
         "schemaVersion": 1,
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "totalItems": sum(p["itemCount"] for p in ordered_packs),
+        "units": ordered_units,
         "packs": ordered_packs,
     }
 
