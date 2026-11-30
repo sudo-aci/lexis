@@ -10,7 +10,8 @@ Open Datasets (Kaikki JSONL / CEFR CSV / Tatoeba TSV / Plain phrase list)
   ├─ 1. pipeline/ingest_kaikki.py   (stream Wiktionary JSONL -> idioms, IPA, register, Polish glosses)
   ├─ 2. pipeline/ingest_tatoeba.py  (attach authentic EN-PL sentences & cloze blanks)
   ├─ 3. pipeline/enrich_llm.py      (optional: upgrade seed cards -> full dialogues, nuance, quizzes)
-  └─ 4. pipeline/build_packs.py     (validate, dedupe, shard into data/packs/*.json + update manifest)
+  ├─ 4. pipeline/build_packs.py     (validate, dedupe, shard into data/packs/*.json + update manifest)
+  └─ 5. pipeline/build_audio.py     (pre-bake studio Kokoro-82M US/UK & 2-speaker dialogue MP3s in data/audio/)
 ```
 
 ## Quick Start
@@ -86,6 +87,12 @@ Reload Lexis and open **Packs & Backup → Refresh Catalog** to install the new 
 
 ```bash
 python3 pipeline/build_packs.py --rebuild-manifest-only
+```
+
+### 5. Pre-bake studio neural MP3 clips (`data/audio/`)
+
+```bash
+OMP_NUM_THREADS=1 python3 pipeline/build_audio.py --workers 2
 ```
 
 ## Running Tests

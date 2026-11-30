@@ -1208,7 +1208,7 @@
     // ==================== CONSTANTS, CURRICULUM & PLAYBOOK DATA ====================
     const MANIFEST_URL = 'data/manifest.json';
     const LIBRARY_PAGE_SIZE = 20;
-    const SRS_INTERVAL_HOURS = [0, 8, 24, 72, 168, 336];
+    const SRS_INTERVAL_HOURS = [0, 12, 24, 72, 168, 504];
 
     const STORAGE = {
       LEGACY_ITEMS: 'lexis_pr_items_v4',
@@ -1683,13 +1683,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
     }
 
-    // ==================== INDEXEDDB STORAGE ENGINE (LexisDB_v1) ====================
+    // ==================== INDEXEDDB STORAGE ENGINE (LexisDB_v1 · Schema v2) ====================
     const LexisDB = (() => {
       const DB_NAME = 'LexisDB_v1';
-      const DB_VERSION = 1;
+      const DB_VERSION = 2;
+      const MAX_IDB_AUDIO_ENTRIES = 320;
       let dbPromise = null;
       let useMemoryFallback = false;
-      const mem = { items: new Map(), progress: new Map(), packs: new Map(), meta: new Map() };
+      const mem = { items: new Map(), progress: new Map(), packs: new Map(), meta: new Map(), audio_cache: new Map() };
 
       function open() {
         if (useMemoryFallback) return Promise.resolve(null);
@@ -1712,8 +1713,17 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
               if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'id' });
               if (!db.objectStoreNames.contains('packs')) db.createObjectStore('packs', { keyPath: 'id' });
               if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+              if (!db.objectStoreNames.contains('audio_cache')) {
+                const audioStore = db.createObjectStore('audio_cache', { keyPath: 'id' });
+                audioStore.createIndex('by_accessed', 'accessedAt', { unique: false });
+              }
             };
-            req.onsuccess = () => resolve(req.result);
+            req.onsuccess = () => {
+              const db = req.result;
+              db.onversionchange = () => { db.close(); dbPromise = null; };
+              resolve(db);
+            };
+            req.onblocked = () => console.warn('IndexedDB upgrade blocked by another open tab');
             req.onerror = () => { useMemoryFallback = true; resolve(null); };
           } catch (_) {
             useMemoryFallback = true;
@@ -1827,6 +1837,97 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         return new Map(rows.map(r => [r.id, r]));
       }
 
+      async function getAudioBlob(id) {
+        const db = await open();
+        if (!db) {
+          const rec = mem.audio_cache.get(id);
+          return rec ? new Blob([rec.buffer], { type: rec.mime || 'audio/mpeg' }) : null;
+        }
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('audio_cache', 'readonly');
+            const req = tx.objectStore('audio_cache').get(id);
+            req.onsuccess = () => {
+              const rec = req.result;
+              resolve(rec && rec.buffer ? new Blob([rec.buffer], { type: rec.mime || 'audio/mpeg' }) : null);
+            };
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      async function putAudioBlob(id, blob, maxEntries = MAX_IDB_AUDIO_ENTRIES) {
+        if (!id || !blob) return;
+        const buffer = await blob.arrayBuffer();
+        const mime = blob.type || 'audio/mpeg';
+        const record = { id, buffer, mime, size: buffer.byteLength, accessedAt: Date.now() };
+        const db = await open();
+        if (!db) {
+          if (mem.audio_cache.has(id)) mem.audio_cache.delete(id);
+          mem.audio_cache.set(id, record);
+          while (mem.audio_cache.size > maxEntries) mem.audio_cache.delete(mem.audio_cache.keys().next().value);
+          return;
+        }
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction('audio_cache', 'readwrite');
+            const store = tx.objectStore('audio_cache');
+            store.put(record);
+            const countReq = store.count();
+            countReq.onsuccess = () => {
+              const excess = (countReq.result || 0) - maxEntries;
+              if (excess > 0) {
+                let removed = 0;
+                const curReq = store.index('by_accessed').openCursor();
+                curReq.onsuccess = (ev) => {
+                  const cursor = ev.target.result;
+                  if (cursor && removed < excess) { cursor.delete(); removed += 1; cursor.continue(); }
+                };
+              }
+            };
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          } catch (_) {
+            resolve();
+          }
+        });
+      }
+
+      async function clearAudioCache() {
+        mem.audio_cache.clear();
+        const db = await open();
+        if (!db) return;
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction('audio_cache', 'readwrite');
+            tx.objectStore('audio_cache').clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          } catch (_) {
+            resolve();
+          }
+        });
+      }
+
+      async function countAudioCache() {
+        const db = await open();
+        if (!db) return mem.audio_cache.size;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('audio_cache', 'readonly');
+            const req = tx.objectStore('audio_cache').count();
+            req.onsuccess = () => resolve(req.result || 0);
+            req.onerror = () => resolve(0);
+          } catch (_) {
+            resolve(0);
+          }
+        });
+      }
+
       async function estimateStorage() {
         if (navigator.storage && typeof navigator.storage.estimate === 'function') {
           try { return await navigator.storage.estimate(); } catch (_) { return null; }
@@ -1836,7 +1937,9 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       return {
         open, getAll, putOne, putMany, deleteOne, clearStore, deleteItemsByPack,
-        getMeta, setMeta, getAllProgressMap, estimateStorage,
+        getMeta, setMeta, getAllProgressMap,
+        getAudioBlob, putAudioBlob, clearAudioCache, countAudioCache,
+        estimateStorage,
         isMemoryFallback: () => useMemoryFallback
       };
     })();
@@ -1963,6 +2066,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       todayIds: [],
       todayIndex: 0,
       speakingKey: null,
+      loadingAudioKey: null,
       expandedItemIds: new Set(),
       playbookIdx: 0,
       lib: {
@@ -2095,10 +2199,145 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const KOKORO_CDN = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
       const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
       const PIPER_CDN = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm';
-      const MAX_WAV_CACHE = 96;
+      const AUDIO_MANIFEST_URL = 'data/audio/manifest.json';
+      const AUDIO_CLIPS_DIR = 'data/audio/clips';
+      const PREBAKED_BASE_SPEED = 0.98;
+      const PREBAKED_US_VOICE = 'af_heart';
+      const PREBAKED_UK_VOICE = 'bf_emma';
+      const MAX_WAV_CACHE = 160;
       const WORKER_INIT_TIMEOUT_MS = 45000;
       const WORKER_SYNTH_TIMEOUT_MS = 25000;
       const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+      const SHA256_K = new Uint32Array([
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ]);
+
+      function sha256Hex16(str) {
+        const bytes = new TextEncoder().encode(str);
+        const bitLen = bytes.length * 8;
+        const padLen = (bytes.length + 9 + 63) & ~63;
+        const buf = new Uint8Array(padLen);
+        buf.set(bytes);
+        buf[bytes.length] = 0x80;
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+        dv.setUint32(padLen - 4, bitLen >>> 0, false);
+        let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+        let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        const w = new Uint32Array(64);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        for (let off = 0; off < padLen; off += 64) {
+          for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+          }
+          let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+          }
+          h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+          h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+        }
+        return [h0, h1].map(v => v.toString(16).padStart(8, '0')).join('');
+      }
+
+      const DIALOGUE_VOICE_POOLS = {
+        US: { primaryF: 'af_heart', secondaryF: 'af_bella', primaryM: 'am_michael', secondaryM: 'am_puck' },
+        UK: { primaryF: 'bf_emma', secondaryF: 'bf_isabella', primaryM: 'bm_george', secondaryM: 'bm_fable' }
+      };
+      const FEMALE_NAMES = new Set([
+        'anna', 'chloe', 'claire', 'clara', 'elena', 'ella', 'emma', 'ewa',
+        'gosia', 'grace', 'hannah', 'isabella', 'jenny', 'julia', 'kasia', 'kira',
+        'kristin', 'laura', 'maja', 'marta', 'maya', 'mina', 'mia', 'nadia',
+        'nicole', 'nina', 'nora', 'ola', 'priya', 'rachel', 'sara', 'sarah',
+        'sophie', 'tessa', 'zoe', 'zosia'
+      ]);
+      const MALE_NAMES = new Set([
+        'alan', 'alex', 'bartek', 'ben', 'chris', 'dan', 'dave', 'devon',
+        'george', 'ian', 'jake', 'joe', 'kamil', 'kuba', 'leo', 'liam',
+        'luke', 'marek', 'max', 'michael', 'noah', 'omar', 'owen', 'piotr',
+        'rob', 'ryan', 'sam', 'tom', 'tomasz', 'tomek', 'victor'
+      ]);
+
+      function inferSpeakerGender(speaker) {
+        const raw = String(speaker || '').trim();
+        if (!raw) return 'U';
+        const first = (raw.split(/[^A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]+/)[0] || '').toLowerCase();
+        if (FEMALE_NAMES.has(first)) return 'F';
+        if (MALE_NAMES.has(first)) return 'M';
+        return 'U';
+      }
+
+      function prepareSpeechText(rawText) {
+        return String(rawText || '')
+          .replace(/\[someone\]/gi, 'someone')
+          .replace(/\[doing something\]/gi, 'doing that')
+          .replace(/\[something\]/gi, 'something')
+          .replace(/\[[^\]]+\]/g, 'that')
+          .replace(/\s*[—–]\s*/g, ', ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function assignDialogueVoices(rawLines, accent = 'US') {
+        const pool = DIALOGUE_VOICE_POOLS[accent === 'UK' ? 'UK' : 'US'];
+        const prepared = [];
+        (rawLines || []).forEach(entry => {
+          const isObj = entry && typeof entry === 'object';
+          const clean = prepareSpeechText(isObj ? entry.text : entry);
+          if (!clean) return;
+          const speaker = isObj ? String(entry.speaker || 'Speaker').trim() : 'Speaker';
+          prepared.push({ speaker, gender: inferSpeakerGender(speaker), text: clean });
+        });
+        const speakerMap = new Map();
+        const turns = [];
+        let prevVoice = null;
+        for (let idx = 0; idx < prepared.length; idx++) {
+          const { speaker, gender, text } = prepared[idx];
+          const speakerKey = speaker.toLowerCase();
+          let voice;
+          if (speakerMap.has(speakerKey) && speakerKey !== 'speaker') {
+            voice = speakerMap.get(speakerKey);
+          } else {
+            if (gender === 'F') voice = prevVoice === pool.primaryF ? pool.secondaryF : pool.primaryF;
+            else if (gender === 'M') voice = prevVoice === pool.primaryM ? pool.secondaryM : pool.primaryM;
+            else if (prevVoice === pool.primaryF || prevVoice === pool.secondaryF) voice = pool.primaryM;
+            else if (prevVoice === pool.primaryM || prevVoice === pool.secondaryM) voice = pool.primaryF;
+            else {
+              const nextGender = idx + 1 < prepared.length ? prepared[idx + 1].gender : 'U';
+              voice = nextGender === 'F' ? pool.primaryM : pool.primaryF;
+            }
+            if (speakerKey !== 'speaker') speakerMap.set(speakerKey, voice);
+          }
+          turns.push({ speaker, voice, text });
+          prevVoice = voice;
+        }
+        return turns;
+      }
+
+      function makeSingleClipSpec(voiceId, speed, cleanText) {
+        return `v1|${voiceId}|${Number(speed).toFixed(2)}|${cleanText}`;
+      }
+
+      function makeDialogueClipSpec(turns, speed) {
+        return `v1|dlg|${Number(speed).toFixed(2)}|${turns.map(t => `${t.voice}:${t.text}`).join('||')}`;
+      }
 
       let settings = {
         engine: 'kokoro',
@@ -2110,6 +2349,11 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         systemUK: '',
         baseRate: 0.98
       };
+
+      const prebakedHashes = new Set();
+      let prebakedManifestSettled = false;
+      let prebakedManifestPromise = null;
+      let idbCachedClipCount = 0;
 
       let kokoroState = 'idle';
       let kokoroDevice = null;
@@ -2137,8 +2381,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const wavBlobCache = new Map();
       const inFlightSynth = new Map();
       let activeUserSynthCount = 0;
-      const prefetchQueue = [];
+      const highPriorityPrefetchQueue = [];
+      const lowPriorityPrefetchQueue = [];
       let prefetchRunning = false;
+
+      function isHttpProtocol() {
+        return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      }
 
       function loadSettings() {
         try {
@@ -2161,6 +2410,51 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       function saveSettings() {
         try { localStorage.setItem(STORAGE.VOICE_SETTINGS, JSON.stringify(settings)); } catch (_) {}
+      }
+
+      async function refreshIdbCacheCount() {
+        try {
+          if (typeof LexisDB !== 'undefined' && typeof LexisDB.countAudioCache === 'function') {
+            idbCachedClipCount = await LexisDB.countAudioCache();
+          }
+        } catch (_) {}
+      }
+
+      async function loadPrebakedManifest() {
+        if (prebakedManifestPromise) return prebakedManifestPromise;
+        prebakedManifestPromise = (async () => {
+          try {
+            const cachedList = await LexisDB.getMeta('audio_manifest_hashes_v1');
+            if (Array.isArray(cachedList) && cachedList.length > 0) {
+              cachedList.forEach(h => prebakedHashes.add(h));
+              syncHeaderBadge();
+            }
+          } catch (_) {}
+          if (isHttpProtocol()) {
+            try {
+              const res = await fetch(AUDIO_MANIFEST_URL, { cache: 'no-cache' });
+              if (res.ok) {
+                const data = await res.json();
+                if (data && Array.isArray(data.hashes)) {
+                  prebakedHashes.clear();
+                  data.hashes.forEach(h => prebakedHashes.add(h));
+                  LexisDB.setMeta('audio_manifest_hashes_v1', data.hashes).catch(() => {});
+                }
+              }
+            } catch (_) {}
+          }
+          prebakedManifestSettled = true;
+          await refreshIdbCacheCount();
+          syncHeaderBadge();
+          renderVoiceModalIfOpen();
+        })();
+        return prebakedManifestPromise;
+      }
+
+      function canClipUsePrebakedStatic(clipId, isDefaultStudioVoice) {
+        if (!isDefaultStudioVoice || !isHttpProtocol()) return false;
+        if (prebakedHashes.has(clipId)) return true;
+        return !prebakedManifestSettled;
       }
 
       function readSystemVoices() {
@@ -2255,6 +2549,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (wavBlobCache.size > MAX_WAV_CACHE) wavBlobCache.delete(wavBlobCache.keys().next().value);
       }
 
+      function persistBlobToIdb(key, blob) {
+        if (typeof LexisDB !== 'undefined' && typeof LexisDB.putAudioBlob === 'function') {
+          LexisDB.putAudioBlob(key, blob).then(() => refreshIdbCacheCount()).catch(() => {});
+        }
+      }
+
       function getSharedAudioElement() {
         if (!sharedAudioEl) { sharedAudioEl = new Audio(); sharedAudioEl.preload = 'auto'; }
         return sharedAudioEl;
@@ -2292,12 +2592,15 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         const label = document.getElementById('header-voice-label');
         if (!dot || !label) return;
         if (settings.engine === 'kokoro') {
-          if (kokoroState === 'ready') {
-            dot.className = 'voice-dot ready';
-            label.textContent = kokoroDevice === 'webgpu' ? 'HD GPU' : 'HD Voice';
-          } else if (kokoroState === 'loading') {
+          if (kokoroState === 'loading') {
             dot.className = 'voice-dot loading';
             label.textContent = kokoroProgress > 0 ? `HD ${kokoroProgress}%` : 'Loading…';
+          } else if (kokoroState === 'ready') {
+            dot.className = 'voice-dot ready';
+            label.textContent = kokoroDevice === 'webgpu' ? 'HD GPU' : 'HD Neural';
+          } else if (prebakedHashes.size > 0 && settings.kokoroUS === PREBAKED_US_VOICE && settings.kokoroUK === PREBAKED_UK_VOICE) {
+            dot.className = 'voice-dot ready';
+            label.textContent = 'Studio HD';
           } else {
             dot.className = 'voice-dot';
             label.textContent = 'Voices';
@@ -2346,7 +2649,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
               try {
                 if (await detectWebGPU()) {
                   try {
-                    tts = await KokoroTTS.from_pretrained('${KOKORO_MODEL_ID}', { dtype: 'fp32', device: 'webgpu', progress_callback: onProg });
+                    tts = await KokoroTTS.from_pretrained('${KOKORO_MODEL_ID}', { dtype: 'q8f16', device: 'webgpu', progress_callback: onProg });
                     activeDevice = 'webgpu';
                     await tts.generate('Hi', { voice: 'af_heart', speed: 1.0 });
                     self.postMessage({ type: 'ready', device: activeDevice });
@@ -2483,124 +2786,167 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         return kokoroInitPromise;
       }
 
-      async function synthesizeKokoroBlob(text, voiceId, speed) {
-        const clampedSpeed = Math.max(0.65, Math.min(1.35, Number(speed) || 1.0));
-        const cacheKey = `kokoro|${voiceId}|${clampedSpeed.toFixed(2)}|${text}`;
-        if (wavBlobCache.has(cacheKey)) return wavBlobCache.get(cacheKey);
-        if (inFlightSynth.has(cacheKey)) return inFlightSynth.get(cacheKey);
-        const promise = (async () => {
-          const ok = await ensureKokoroReady();
-          if (!ok) throw new Error(kokoroError || 'Kokoro unavailable');
-          let wavBlob;
-          if (kokoroWorker) {
-            const reqId = ++workerReqCounter;
-            const res = await new Promise((resolve, reject) => {
-              const timer = setTimeout(() => {
-                if (pendingWorkerReqs.has(reqId)) { pendingWorkerReqs.delete(reqId); reject(new Error('Synthesis timed out')); }
-              }, WORKER_SYNTH_TIMEOUT_MS);
-              pendingWorkerReqs.set(reqId, { resolve, reject, timer });
-              kokoroWorker.postMessage({ type: 'synthesize', reqId, text, voice: voiceId, speed: clampedSpeed });
-            });
-            wavBlob = encodePcm16WavBlob(res.samples, res.sampleRate);
-          } else if (kokoroMainThreadInstance) {
-            const out = await kokoroMainThreadInstance.generate(text, { voice: voiceId, speed: clampedSpeed });
-            wavBlob = encodePcm16WavBlob(out.audio, out.sampling_rate || 24000);
-          } else {
-            throw new Error('Kokoro runtime unavailable');
-          }
-          cacheWavBlob(cacheKey, wavBlob);
-          return wavBlob;
-        })();
-        inFlightSynth.set(cacheKey, promise);
-        try { return await promise; } finally { inFlightSynth.delete(cacheKey); }
+      async function runKokoroWorkerInference(text, voiceId, speed) {
+        const ok = await ensureKokoroReady();
+        if (!ok) throw new Error(kokoroError || 'Kokoro unavailable');
+        if (kokoroWorker) {
+          const reqId = ++workerReqCounter;
+          const res = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              if (pendingWorkerReqs.has(reqId)) { pendingWorkerReqs.delete(reqId); reject(new Error('Synthesis timed out')); }
+            }, WORKER_SYNTH_TIMEOUT_MS);
+            pendingWorkerReqs.set(reqId, { resolve, reject, timer });
+            kokoroWorker.postMessage({ type: 'synthesize', reqId, text, voice: voiceId, speed });
+          });
+          return encodePcm16WavBlob(res.samples, res.sampleRate);
+        }
+        if (kokoroMainThreadInstance) {
+          const out = await kokoroMainThreadInstance.generate(text, { voice: voiceId, speed });
+          return encodePcm16WavBlob(out.audio, out.sampling_rate || 24000);
+        }
+        throw new Error('Kokoro runtime unavailable');
       }
 
-      async function synthesizePiperBlob(text, voiceId) {
-        const cacheKey = `piper|${voiceId}|${text}`;
-        if (wavBlobCache.has(cacheKey)) return wavBlobCache.get(cacheKey);
-        if (inFlightSynth.has(cacheKey)) return inFlightSynth.get(cacheKey);
+      async function resolveClipBlob(clipId, allowStaticFetch, synthesizeFallbackFn) {
+        if (wavBlobCache.has(clipId)) return wavBlobCache.get(clipId);
+        if (inFlightSynth.has(clipId)) return inFlightSynth.get(clipId);
         const promise = (async () => {
+          try {
+            if (typeof LexisDB !== 'undefined' && typeof LexisDB.getAudioBlob === 'function') {
+              const persisted = await LexisDB.getAudioBlob(clipId);
+              if (persisted && persisted.size > 0) {
+                cacheWavBlob(clipId, persisted);
+                return persisted;
+              }
+            }
+          } catch (_) {}
+
+          if (allowStaticFetch) {
+            try {
+              const res = await fetch(`${AUDIO_CLIPS_DIR}/${clipId}.mp3`);
+              if (res.ok) {
+                const mp3Blob = await res.blob();
+                if (mp3Blob && mp3Blob.size > 100) {
+                  prebakedHashes.add(clipId);
+                  cacheWavBlob(clipId, mp3Blob);
+                  persistBlobToIdb(clipId, mp3Blob);
+                  return mp3Blob;
+                }
+              }
+            } catch (_) {}
+          }
+
+          if (!synthesizeFallbackFn) {
+            throw new Error('Static clip unavailable and neural synthesis not requested');
+          }
+          const synthBlob = await synthesizeFallbackFn();
+          cacheWavBlob(clipId, synthBlob);
+          persistBlobToIdb(clipId, synthBlob);
+          return synthBlob;
+        })();
+        inFlightSynth.set(clipId, promise);
+        try { return await promise; } finally { inFlightSynth.delete(clipId); }
+      }
+
+      async function synthesizePiperBlob(cleanText, voiceId) {
+        const clipId = sha256Hex16(`v1|piper|${voiceId}|${cleanText}`);
+        return resolveClipBlob(clipId, false, async () => {
           if (!piperModule) piperModule = await import(PIPER_CDN);
           piperLoadingVoice = voiceId;
           piperProgress = 0;
           syncHeaderBadge();
           renderVoiceModalIfOpen();
           try {
-            const wavBlob = await piperModule.predict({ text, voiceId }, (prog) => {
+            return await piperModule.predict({ text: cleanText, voiceId }, (prog) => {
               if (prog && prog.total > 0) {
                 piperProgress = Math.min(99, Math.round((prog.loaded / prog.total) * 100));
                 syncHeaderBadge();
                 renderVoiceModalIfOpen();
               }
             });
-            cacheWavBlob(cacheKey, wavBlob);
-            return wavBlob;
           } finally {
             piperLoadingVoice = null;
             piperProgress = 0;
             syncHeaderBadge();
             renderVoiceModalIfOpen();
           }
-        })();
-        inFlightSynth.set(cacheKey, promise);
-        try { return await promise; } finally { inFlightSynth.delete(cacheKey); }
+        });
       }
 
-      function prepareSpeechText(rawText) {
-        return String(rawText || '')
-          .replace(/\[someone\]/gi, 'someone')
-          .replace(/\[doing something\]/gi, 'doing that')
-          .replace(/\[something\]/gi, 'something')
-          .replace(/\[[^\]]+\]/g, 'that')
-          .replace(/\s*—\s*/g, ', ')
-          .replace(/\s+/g, ' ')
-          .trim();
+      function getKokoroSingleClipMeta(cleanText, accent) {
+        const voiceId = accent === 'UK' ? settings.kokoroUK : settings.kokoroUS;
+        const spec = makeSingleClipSpec(voiceId, PREBAKED_BASE_SPEED, cleanText);
+        const clipId = sha256Hex16(spec);
+        const isDefaultStudio = (accent === 'UK' && voiceId === PREBAKED_UK_VOICE) || (accent !== 'UK' && voiceId === PREBAKED_US_VOICE);
+        return { voiceId, clipId, allowStatic: canClipUsePrebakedStatic(clipId, isDefaultStudio) };
       }
 
-      function getCacheKeyForCurrentEngine(cleanText, accent, rate) {
-        const effectiveRate = typeof rate === 'number' ? rate : settings.baseRate;
-        if (settings.engine === 'kokoro') {
-          const voiceId = accent === 'UK' ? settings.kokoroUK : settings.kokoroUS;
-          return `kokoro|${voiceId}|${Math.max(0.65, Math.min(1.35, Number(effectiveRate) || 1.0)).toFixed(2)}|${cleanText}`;
+      function getKokoroDialogueClipMeta(rawLines, accent = 'US') {
+        const turns = assignDialogueVoices(rawLines, accent);
+        if (!turns.length) return null;
+        if (turns.length === 1) {
+          const single = getKokoroSingleClipMeta(turns[0].text, accent);
+          return { mode: 'single', turns, ...single };
         }
-        if (settings.engine === 'piper') {
-          return `piper|${accent === 'UK' ? settings.piperUK : settings.piperUS}|${cleanText}`;
-        }
-        return null;
+        const clipId = sha256Hex16(makeDialogueClipSpec(turns, PREBAKED_BASE_SPEED));
+        return { mode: 'dialogue', turns, clipId, allowStatic: canClipUsePrebakedStatic(clipId, accent !== 'UK') };
       }
 
       async function drainPrefetchQueue() {
         if (prefetchRunning) return;
         prefetchRunning = true;
         try {
-          while (prefetchQueue.length > 0) {
-            if (activeUserSynthCount > 0) { await new Promise(r => setTimeout(r, 250)); continue; }
-            const job = prefetchQueue.shift();
-            if (!job) continue;
-            const ck = getCacheKeyForCurrentEngine(job.text, job.accent, job.rate);
-            if (!ck || wavBlobCache.has(ck) || inFlightSynth.has(ck)) continue;
+          while (highPriorityPrefetchQueue.length > 0 || lowPriorityPrefetchQueue.length > 0) {
+            if (activeUserSynthCount > 0) { await new Promise(r => setTimeout(r, 200)); continue; }
+            const job = highPriorityPrefetchQueue.shift() || lowPriorityPrefetchQueue.shift();
+            if (!job || wavBlobCache.has(job.clipId) || inFlightSynth.has(job.clipId)) continue;
             try {
-              if (settings.engine === 'kokoro' && kokoroState === 'ready') {
-                await synthesizeKokoroBlob(job.text, job.accent === 'UK' ? settings.kokoroUK : settings.kokoroUS, typeof job.rate === 'number' ? job.rate : settings.baseRate);
+              if (job.kind === 'kokoro-dialogue') {
+                if (job.allowStatic) await resolveClipBlob(job.clipId, true, null);
+              } else if (settings.engine === 'kokoro') {
+                if (job.allowStatic) await resolveClipBlob(job.clipId, true, null);
+                else if (kokoroState === 'ready') {
+                  await resolveClipBlob(job.clipId, false, () => runKokoroWorkerInference(job.text, job.voiceId, PREBAKED_BASE_SPEED));
+                }
+              } else if (settings.engine === 'piper' && piperModule) {
+                const stored = typeof piperModule.stored === 'function' ? await piperModule.stored() : [];
+                if (stored.includes(job.voiceId)) await synthesizePiperBlob(job.text, job.voiceId);
               }
             } catch (_) {}
-            await new Promise(r => setTimeout(r, 40));
+            await new Promise(r => setTimeout(r, 25));
           }
         } finally {
           prefetchRunning = false;
         }
       }
 
-      function prefetch({ text, accent = 'US', rate = null }) {
-        if (settings.engine !== 'kokoro' || kokoroState !== 'ready') return;
-        const cleanText = prepareSpeechText(text);
-        if (!cleanText || cleanText.length > 260) return;
-        const ck = getCacheKeyForCurrentEngine(cleanText, accent, rate);
-        if (!ck || wavBlobCache.has(ck) || inFlightSynth.has(ck)) return;
-        if (prefetchQueue.some(j => j.cacheKey === ck)) return;
-        if (prefetchQueue.length >= 6) prefetchQueue.shift();
-        prefetchQueue.push({ text: cleanText, accent, rate, cacheKey: ck });
+      function enqueuePrefetchJob(job, lowPriority = false) {
+        if (!job || !job.clipId || wavBlobCache.has(job.clipId) || inFlightSynth.has(job.clipId)) return;
+        if (highPriorityPrefetchQueue.some(j => j.clipId === job.clipId) || lowPriorityPrefetchQueue.some(j => j.clipId === job.clipId)) return;
+        const q = lowPriority ? lowPriorityPrefetchQueue : highPriorityPrefetchQueue;
+        if (q.length >= 10) q.shift();
+        q.push(job);
         drainPrefetchQueue();
+      }
+
+      function prefetch({ text, accent = 'US', lowPriority = false }) {
+        if (settings.engine === 'system') return;
+        const cleanText = prepareSpeechText(text);
+        if (!cleanText || cleanText.length > 280) return;
+        if (settings.engine === 'kokoro') {
+          const { voiceId, clipId, allowStatic } = getKokoroSingleClipMeta(cleanText, accent);
+          if (!allowStatic && kokoroState !== 'ready') return;
+          enqueuePrefetchJob({ kind: 'kokoro-single', text: cleanText, voiceId, clipId, allowStatic }, lowPriority);
+        } else if (settings.engine === 'piper' && piperModule) {
+          const voiceId = accent === 'UK' ? settings.piperUK : settings.piperUS;
+          enqueuePrefetchJob({ kind: 'piper-single', text: cleanText, voiceId, clipId: sha256Hex16(`v1|piper|${voiceId}|${cleanText}`), allowStatic: false }, lowPriority);
+        }
+      }
+
+      function prefetchDialogue(rawLines, accent = 'US', lowPriority = true) {
+        if (settings.engine !== 'kokoro') return;
+        const meta = getKokoroDialogueClipMeta(rawLines, accent);
+        if (meta && meta.allowStatic) enqueuePrefetchJob({ kind: 'kokoro-dialogue', clipId: meta.clipId, allowStatic: true }, lowPriority);
       }
 
       function stop() {
@@ -2609,23 +2955,25 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (sharedAudioEl) { try { sharedAudioEl.pause(); sharedAudioEl.currentTime = 0; } catch (_) {} }
         cleanupActiveAudioUrl();
         if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
-        if (appState.speakingKey !== null) {
+        if (appState.speakingKey !== null || appState.loadingAudioKey !== null) {
           appState.speakingKey = null;
+          appState.loadingAudioKey = null;
           syncAudioIndicators();
         }
       }
 
       function playSystemUtterance(text, accent, rate, key, token) {
         if (!('speechSynthesis' in window)) {
-          if (token === playbackToken) { appState.speakingKey = null; syncAudioIndicators(); }
+          if (token === playbackToken) { appState.loadingAudioKey = null; appState.speakingKey = null; syncAudioIndicators(); }
           return Promise.resolve();
         }
-        window.speechSynthesis.cancel();
+        try { window.speechSynthesis.cancel(); } catch (_) {}
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = accent === 'UK' ? 'en-GB' : 'en-US';
         utterance.rate = Math.max(0.65, Math.min(1.35, rate));
         const chosenVoice = pickBestSystemVoice(accent);
         if (chosenVoice) utterance.voice = chosenVoice;
+        appState.loadingAudioKey = null;
         appState.speakingKey = key;
         syncAudioIndicators();
 
@@ -2637,7 +2985,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             utterance.onend = null;
             utterance.onerror = null;
             if (cancelActivePlayback === finish) cancelActivePlayback = null;
-            if (token === playbackToken) { appState.speakingKey = null; syncAudioIndicators(); }
+            if (token === playbackToken) { appState.loadingAudioKey = null; appState.speakingKey = null; syncAudioIndicators(); }
             resolve();
           };
           cancelActivePlayback = finish;
@@ -2654,76 +3002,121 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         const url = URL.createObjectURL(blob);
         activeObjectUrl = url;
         audio.src = url;
-        const rate = Math.max(0.65, Math.min(1.5, playbackRate || 1.0));
+        const rate = Math.max(0.6, Math.min(1.5, playbackRate || 1.0));
         audio.defaultPlaybackRate = rate;
         audio.playbackRate = rate;
         if ('preservesPitch' in audio) audio.preservesPitch = true;
 
         return new Promise((resolve, reject) => {
           let done = false;
+          const markPlaying = () => {
+            if (done || token !== playbackToken) return;
+            appState.loadingAudioKey = null;
+            appState.speakingKey = key;
+            syncAudioIndicators();
+          };
           const finish = () => {
             if (done) return;
             done = true;
+            audio.onplaying = null;
             audio.onended = null;
             audio.onerror = null;
             if (cancelActivePlayback === finish) cancelActivePlayback = null;
             if (token === playbackToken) {
               cleanupActiveAudioUrl();
-              if (!keepSpeakingOnEnd) { appState.speakingKey = null; syncAudioIndicators(); }
+              appState.loadingAudioKey = null;
+              if (!keepSpeakingOnEnd) appState.speakingKey = null;
+              syncAudioIndicators();
             }
             resolve();
           };
           cancelActivePlayback = finish;
+          audio.onplaying = markPlaying;
           audio.onended = finish;
           audio.onerror = finish;
-          appState.speakingKey = key;
-          syncAudioIndicators();
           const p = audio.play();
           if (p && typeof p.then === 'function') {
-            p.then(() => { audioUnlocked = true; }).catch((err) => {
+            p.then(() => { audioUnlocked = true; markPlaying(); }).catch((err) => {
               if (done) return;
               done = true;
-              if (token === playbackToken) { cleanupActiveAudioUrl(); appState.speakingKey = null; syncAudioIndicators(); reject(err); }
-              else resolve();
+              audio.onplaying = null;
+              audio.onended = null;
+              audio.onerror = null;
+              if (cancelActivePlayback === finish) cancelActivePlayback = null;
+              if (token === playbackToken) {
+                cleanupActiveAudioUrl();
+                appState.loadingAudioKey = null;
+                appState.speakingKey = null;
+                syncAudioIndicators();
+                reject(err);
+              } else {
+                resolve();
+              }
             });
           } else {
             audioUnlocked = true;
+            markPlaying();
           }
         });
+      }
+
+      function isAutoplayBlockedError(err) {
+        if (!err) return false;
+        if (err.name === 'NotAllowedError') return true;
+        return /notallowed|user\s*(agent|gesture|interact)|autoplay/i.test(String(err.message || ''));
       }
 
       async function speak({ text, accent = 'US', rate = null, key = 'preview', silent = false }) {
         const cleanText = prepareSpeechText(text);
         if (!cleanText) return;
-        if (appState.speakingKey === key) { stop(); return; }
+        if (appState.speakingKey === key || appState.loadingAudioKey === key) { stop(); return; }
         stop();
         const token = playbackToken;
         const effectiveRate = typeof rate === 'number' ? rate : settings.baseRate;
-        const ck = getCacheKeyForCurrentEngine(cleanText, accent, effectiveRate);
-        if (!(ck && wavBlobCache.has(ck))) unlockSharedAudio();
 
         if (settings.engine === 'kokoro') {
-          const voiceId = accent === 'UK' ? settings.kokoroUK : settings.kokoroUS;
-          if (kokoroState !== 'ready') {
-            ensureKokoroReady().then((ready) => { if (ready) showToast(`Kokoro HD (${kokoroDevice === 'webgpu' ? 'WebGPU' : 'WASM'}) ready!`); });
-            if ('speechSynthesis' in window) {
-              if (!silent) showToast('Loading Kokoro HD voice — using system voice meanwhile');
-              await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
-              return;
+          const { voiceId, clipId, allowStatic } = getKokoroSingleClipMeta(cleanText, accent);
+          const playbackRate = effectiveRate / PREBAKED_BASE_SPEED;
+          let resolvedBlob = wavBlobCache.get(clipId) || null;
+          if (!resolvedBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
+            if (allowStatic || kokoroState !== 'ready') {
+              try { resolvedBlob = await resolveClipBlob(clipId, allowStatic, null); } catch (_) { resolvedBlob = null; }
+              if (token !== playbackToken) return;
             }
           }
-          appState.speakingKey = key;
-          syncAudioIndicators();
-          try {
-            activeUserSynthCount += 1;
-            let wavBlob;
-            try { wavBlob = await synthesizeKokoroBlob(cleanText, voiceId, effectiveRate); }
-            finally { activeUserSynthCount = Math.max(0, activeUserSynthCount - 1); }
-            if (token !== playbackToken) return;
-            await playWavBlob(wavBlob, 1.0, key, token);
+          if (resolvedBlob) {
+            try {
+              await playWavBlob(resolvedBlob, playbackRate, key, token);
+            } catch (playErr) {
+              if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+              await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+            }
             return;
-          } catch (_) {
+          }
+          try {
+            if (kokoroState !== 'ready') {
+              ensureKokoroReady().then((ready) => { if (ready) showToast(`Local Kokoro HD (${kokoroDevice === 'webgpu' ? 'WebGPU' : 'WASM'}) ready!`); });
+              if ('speechSynthesis' in window) {
+                if (!silent) showToast('Loading local neural model — playing system voice meanwhile');
+                await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+                return;
+              }
+            }
+            activeUserSynthCount += 1;
+            let audioBlob;
+            try {
+              audioBlob = await resolveClipBlob(clipId, false, () => runKokoroWorkerInference(cleanText, voiceId, PREBAKED_BASE_SPEED));
+            } finally {
+              activeUserSynthCount = Math.max(0, activeUserSynthCount - 1);
+            }
             if (token !== playbackToken) return;
+            await playWavBlob(audioBlob, playbackRate, key, token);
+            return;
+          } catch (err) {
+            if (token !== playbackToken || isAutoplayBlockedError(err)) return;
             await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
             return;
           }
@@ -2731,32 +3124,119 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
         if (settings.engine === 'piper') {
           const voiceId = accent === 'UK' ? settings.piperUK : settings.piperUS;
-          appState.speakingKey = key;
-          syncAudioIndicators();
-          try {
-            activeUserSynthCount += 1;
-            let wavBlob;
-            try { wavBlob = await synthesizePiperBlob(cleanText, voiceId); }
-            finally { activeUserSynthCount = Math.max(0, activeUserSynthCount - 1); }
+          const clipId = sha256Hex16(`v1|piper|${voiceId}|${cleanText}`);
+          let wavBlob = wavBlobCache.get(clipId) || null;
+          if (!wavBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
+            try {
+              activeUserSynthCount += 1;
+              try { wavBlob = await synthesizePiperBlob(cleanText, voiceId); }
+              finally { activeUserSynthCount = Math.max(0, activeUserSynthCount - 1); }
+            } catch (_) {
+              if (token !== playbackToken) return;
+              await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+              return;
+            }
             if (token !== playbackToken) return;
-            await playWavBlob(wavBlob, effectiveRate, key, token);
-            return;
-          } catch (_) {
-            if (token !== playbackToken) return;
-            await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
-            return;
           }
+          try {
+            await playWavBlob(wavBlob, effectiveRate, key, token);
+          } catch (playErr) {
+            if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+            await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
+          }
+          return;
         }
 
         await playSystemUtterance(cleanText, accent, effectiveRate, key, token);
       }
 
+      async function speakSequence({ lines, accent = 'US', rate = null, key = 'dialogue' }) {
+        const turns = assignDialogueVoices(lines, accent);
+        if (!turns.length) return;
+        if (appState.speakingKey === key || appState.loadingAudioKey === key) { stop(); return; }
+        stop();
+        const token = playbackToken;
+        const effectiveRate = typeof rate === 'number' ? rate : settings.baseRate;
+        const cleanLines = turns.map(t => t.text);
+
+        if (settings.engine === 'kokoro') {
+          const meta = getKokoroDialogueClipMeta(lines, accent);
+          const playbackRate = effectiveRate / PREBAKED_BASE_SPEED;
+          let dlgBlob = (meta && wavBlobCache.get(meta.clipId)) || null;
+          if (!dlgBlob) {
+            appState.loadingAudioKey = key;
+            syncAudioIndicators();
+            unlockSharedAudio();
+            if (meta && (meta.allowStatic || kokoroState !== 'ready')) {
+              try { dlgBlob = await resolveClipBlob(meta.clipId, meta.allowStatic, null); } catch (_) { dlgBlob = null; }
+              if (token !== playbackToken) return;
+            }
+          }
+          if (dlgBlob) {
+            try {
+              await playWavBlob(dlgBlob, playbackRate, key, token);
+            } catch (playErr) {
+              if (token !== playbackToken || isAutoplayBlockedError(playErr)) return;
+              await playSystemUtterance(cleanLines.join(' ... '), accent, effectiveRate, key, token);
+            }
+            return;
+          }
+        }
+
+        if (settings.engine === 'system' || (settings.engine === 'kokoro' && kokoroState !== 'ready')) {
+          if (settings.engine === 'kokoro' && kokoroState !== 'ready') ensureKokoroReady();
+          await playSystemUtterance(cleanLines.join(' ... '), accent, effectiveRate, key, token);
+          return;
+        }
+
+        appState.loadingAudioKey = key;
+        syncAudioIndicators();
+        unlockSharedAudio();
+        try {
+          const synthTurn = (turn) => {
+            activeUserSynthCount += 1;
+            const p = settings.engine === 'kokoro'
+              ? resolveClipBlob(sha256Hex16(makeSingleClipSpec(turn.voice, PREBAKED_BASE_SPEED, turn.text)), false, () => runKokoroWorkerInference(turn.text, turn.voice, PREBAKED_BASE_SPEED))
+              : synthesizePiperBlob(turn.text, accent === 'UK' ? settings.piperUK : settings.piperUS);
+            const wrapped = p.finally(() => { activeUserSynthCount = Math.max(0, activeUserSynthCount - 1); });
+            wrapped.catch(() => {});
+            return wrapped;
+          };
+          let nextPromise = synthTurn(turns[0]);
+          for (let i = 0; i < turns.length; i++) {
+            if (token !== playbackToken) return;
+            const blob = await nextPromise;
+            if (token !== playbackToken) return;
+            if (i + 1 < turns.length) nextPromise = synthTurn(turns[i + 1]);
+            const playbackRate = settings.engine === 'kokoro' ? (effectiveRate / PREBAKED_BASE_SPEED) : effectiveRate;
+            await playWavBlob(blob, playbackRate, key, token, i + 1 < turns.length);
+          }
+        } catch (err) {
+          if (token !== playbackToken || isAutoplayBlockedError(err)) return;
+          await playSystemUtterance(cleanLines.join(' ... '), accent, effectiveRate, key, token);
+        } finally {
+          if (token === playbackToken && (appState.speakingKey === key || appState.loadingAudioKey === key)) {
+            appState.loadingAudioKey = null;
+            appState.speakingKey = null;
+            syncAudioIndicators();
+          }
+        }
+      }
+
       async function clearVoiceCaches() {
         stop();
         kokoroInitGen += 1;
-        prefetchQueue.length = 0;
+        highPriorityPrefetchQueue.length = 0;
+        lowPriorityPrefetchQueue.length = 0;
         wavBlobCache.clear();
         rejectPendingWorkerReqs('Voice caches cleared');
+        try {
+          if (typeof LexisDB !== 'undefined' && typeof LexisDB.clearAudioCache === 'function') await LexisDB.clearAudioCache();
+          idbCachedClipCount = 0;
+        } catch (_) {}
         try {
           if ('caches' in window) await Promise.all([caches.delete('kokoro-voices'), caches.delete('transformers-cache')]);
         } catch (_) {}
@@ -2770,15 +3250,15 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         kokoroProgress = 0;
         syncHeaderBadge();
         renderVoiceModalIfOpen();
-        showToast('Cleared cached neural voice models');
+        showToast('Cleared cached voice models & offline audio clips');
       }
 
       async function checkCachedAndWarmup() {
-        const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
-        if (!isHttp || settings.engine !== 'kokoro') return;
+        if (!isHttpProtocol() || settings.engine !== 'kokoro') return;
+        if (settings.kokoroUS === PREBAKED_US_VOICE && settings.kokoroUK === PREBAKED_UK_VOICE && prebakedHashes.size > 0) return;
         try {
           if ('caches' in window && ((await caches.has('transformers-cache')) || (await caches.has('kokoro-voices')))) {
-            setTimeout(() => { if (settings.engine === 'kokoro' && kokoroState === 'idle') ensureKokoroReady(); }, 300);
+            setTimeout(() => { if (settings.engine === 'kokoro' && kokoroState === 'idle') ensureKokoroReady(); }, 400);
           }
         } catch (_) {}
       }
@@ -2790,18 +3270,44 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           window.speechSynthesis.onvoiceschanged = () => refreshSystemVoices(true);
         }
         syncHeaderBadge();
-        checkCachedAndWarmup();
+        loadPrebakedManifest().then(() => checkCachedAndWarmup());
       }
 
       return {
-        init, speak, prefetch, stop, ensureKokoroReady, clearVoiceCaches, getRankedSystemVoices,
+        init,
+        loadPrebakedManifest,
+        speak,
+        speakSequence,
+        prefetch,
+        prefetchDialogue,
+        unlock: unlockSharedAudio,
+        stop,
+        ensureKokoroReady,
+        clearVoiceCaches,
+        getRankedSystemVoices,
         getSettings: () => ({ ...settings }),
-        getStatus: () => ({ kokoroState, kokoroDevice, kokoroProgress, kokoroError, piperLoadingVoice, piperProgress }),
+        getStatus: () => ({
+          kokoroState,
+          kokoroDevice,
+          kokoroProgress,
+          kokoroError,
+          piperLoadingVoice,
+          piperProgress,
+          prebakedCount: prebakedHashes.size,
+          idbCachedClipCount
+        }),
         updateSetting(key, val) {
           settings[key] = val;
           saveSettings();
           syncHeaderBadge();
-          if (key === 'engine' && val === 'kokoro' && kokoroState === 'idle') ensureKokoroReady();
+          const needsLocalKokoro = settings.engine === 'kokoro' && (
+            prebakedHashes.size === 0 ||
+            settings.kokoroUS !== PREBAKED_US_VOICE ||
+            settings.kokoroUK !== PREBAKED_UK_VOICE
+          );
+          if (needsLocalKokoro && kokoroState === 'idle' && (key === 'engine' || key === 'kokoroUS' || key === 'kokoroUK')) {
+            ensureKokoroReady();
+          }
           renderVoiceModalIfOpen();
         }
       };
@@ -2809,9 +3315,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
     function syncAudioIndicators() {
       document.querySelectorAll('[data-audio-key]').forEach(btn => {
-        const isSpeaking = btn.getAttribute('data-audio-key') === appState.speakingKey;
-        btn.querySelector('.icon-speaker')?.classList.toggle('hidden', isSpeaking);
-        btn.querySelector('.icon-eq')?.classList.toggle('hidden', !isSpeaking);
+        const key = btn.getAttribute('data-audio-key');
+        const isActive = key === appState.speakingKey || key === appState.loadingAudioKey;
+        btn.querySelector('.icon-speaker')?.classList.toggle('hidden', isActive);
+        btn.querySelector('.icon-eq')?.classList.toggle('hidden', !isActive);
       });
     }
 
@@ -3246,6 +3753,11 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (parsed.stats && typeof parsed.stats === 'object') {
           appState.stats = sanitizeStats(parsed.stats, appState.stats.dailyGoal);
           savePracticeStats();
+        }
+        if (typeof parsed.activeUnitId === 'string' && parsed.activeUnitId.trim()) {
+          appState.activeUnitId = parsed.activeUnitId.trim();
+          appState.selectedUnitId = appState.activeUnitId;
+          localStorage.setItem(STORAGE.ACTIVE_UNIT, appState.activeUnitId);
         }
         if (Array.isArray(parsed.installedPackIds) && appState.packManifest?.packs) {
           for (const pid of parsed.installedPackIds) {
@@ -3736,9 +4248,21 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       let detailsHtml = '';
       if (isOpen) {
-        const dlgHtml = (item.dialogues || []).map((dlg, dIdx) => `
+        const dlgHtml = (item.dialogues || []).map((dlg, dIdx) => {
+          const dlgSeqKey = `${item.id}-dlgseq-${dIdx}`;
+          const isSeqActive = appState.speakingKey === dlgSeqKey || appState.loadingAudioKey === dlgSeqKey;
+          return `
           <div class="dialogue-card">
-            <span class="label-caps" style="margin:0;">${escapeHtml(dlg.context || 'In Context')}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <span class="label-caps" style="margin:0;">${escapeHtml(dlg.context || 'In Context')}</span>
+              ${(dlg.lines || []).length >= 2 ? `
+                <button type="button" data-action="speak-dialogue" data-id="${escapeAttr(item.id)}" data-dlg-idx="${dIdx}" data-audio-key="${escapeAttr(dlgSeqKey)}" class="audio-chip" title="Play 2-speaker conversation">
+                  <span class="icon-speaker ${isSeqActive ? 'hidden' : ''}" style="display:inline-flex;width:14px;height:14px;">${SVG.speaker}</span>
+                  ${eqIndicatorHtml(isSeqActive)}
+                  <span>Play Dialogue</span>
+                </button>
+              ` : ''}
+            </div>
             ${(dlg.lines || []).map((l, lIdx) => {
               const lineKey = `${item.id}-dlg-${dIdx}-${lIdx}`;
               return `
@@ -3752,7 +4276,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
               `;
             }).join('')}
           </div>
-        `).join('');
+        `;
+        }).join('');
 
         detailsHtml = `
           <div class="item-details">
@@ -4012,7 +4537,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const pct = cards.length ? Math.round((mastered / cards.length) * 100) : 0;
 
       const examplesHtml = (unit.examples || []).map((ex, i) => `
-        <button type="button" data-action="speak" data-speak="${escapeAttr(ex.upgraded)}" data-accent="US" data-audio-key="uex-${unit.id}-${i}" class="example-chip">
+        <button type="button" data-action="speak" data-speak="${escapeAttr(ex.upgraded)}" data-accent="US" data-audio-key="uex-${escapeAttr(unit.id)}-${i}" class="example-chip">
           <span>
             <strong style="display:block;color:var(--ink);">“${escapeHtml(ex.upgraded)}”</strong>
             ${ex.flat ? `<span style="font-size:0.78rem;color:var(--muted);">Instead of: “${escapeHtml(ex.flat)}”</span>` : ''}
@@ -4303,7 +4828,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (title) title.textContent = cleanUnitTitle(unit.name);
       if (body) {
         const exHtml = (unit.examples || []).map((ex, i) => `
-          <button type="button" data-action="speak" data-speak="${escapeAttr(ex.upgraded)}" data-accent="US" data-audio-key="gmod-${unit.id}-${i}" class="example-chip">
+          <button type="button" data-action="speak" data-speak="${escapeAttr(ex.upgraded)}" data-accent="US" data-audio-key="gmod-${escapeAttr(unit.id)}-${i}" class="example-chip">
             <span><strong>“${escapeHtml(ex.upgraded)}”</strong></span>
             <span style="color:var(--primary);display:inline-flex;">${SVG.speaker}</span>
           </button>
@@ -4342,11 +4867,17 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!body) return;
       const cfg = LexisVoice.getSettings();
       const st = LexisVoice.getStatus();
+      const usingDefaultStudioPair = cfg.kokoroUS === 'af_heart' && cfg.kokoroUK === 'bf_emma';
 
       const engines = [
-        { id: 'kokoro', title: 'Kokoro-82M Neural AI', badge: 'Best · WebGPU + Prefetch', desc: 'Expressive US & UK neural voices (Heart, Michael, Emma, George) running locally in your browser.' },
-        { id: 'piper', title: 'Piper VITS Neural', badge: 'Fast CPU ONNX', desc: 'Lightweight studio-recorded models cached locally (~60 MB per voice).' },
-        { id: 'system', title: 'Ranked System Voices', badge: '0 MB · Instant', desc: 'Selects Siri, Microsoft Natural, Apple Premium, or Google voices immediately.' }
+        {
+          id: 'kokoro',
+          title: 'Kokoro-82M Studio Neural',
+          badge: st.prebakedCount > 0 ? 'Instant ~25ms + IndexedDB' : '86 MB WebGPU + IndexedDB',
+          desc: 'Instant pre-baked studio US & UK audio + 2-speaker dialogues for curated packs, backed by a local 86 MB WebGPU/WASM neural worker & IndexedDB cache for custom phrases.'
+        },
+        { id: 'piper', title: 'Piper VITS Neural', badge: 'Fast CPU ONNX', desc: 'Lightweight studio-recorded models cached locally in IndexedDB (~60 MB per voice).' },
+        { id: 'system', title: 'Ranked System Voices', badge: '0 MB · OS Native', desc: 'Selects Siri, Microsoft Natural, Apple Premium, or Google voices immediately.' }
       ];
 
       let usOpts = '', ukOpts = '', usKey = 'kokoroUS', ukKey = 'kokoroUK';
@@ -4389,11 +4920,15 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           <div class="guide-box" style="display:flex;flex-direction:column;gap:0.5rem;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-size:0.8rem;">
               <span>${st.kokoroState === 'ready'
-                ? `✓ Kokoro-82M ready (${st.kokoroDevice === 'webgpu' ? 'WebGPU' : 'WASM CPU'})`
+                ? `✓ Local Kokoro-82M ready (${st.kokoroDevice === 'webgpu' ? 'WebGPU q8f16' : 'WASM q8'}) · ${st.idbCachedClipCount} clips cached offline`
                 : (st.kokoroState === 'loading'
-                  ? `Downloading Kokoro-82M weights… ${st.kokoroProgress}%`
-                  : (st.kokoroState === 'error' ? `Offline (${escapeHtml(st.kokoroError || 'using system fallback')})` : 'Click Load HD Model or press any Play button'))}</span>
-              ${(st.kokoroState === 'idle' || st.kokoroState === 'error') ? `<button type="button" data-action="voice-load-kokoro" class="btn btn-sm btn-primary">Load HD Model</button>` : ''}
+                  ? `Downloading compact 86 MB Kokoro model… ${st.kokoroProgress}%`
+                  : (st.prebakedCount > 0 && usingDefaultStudioPair
+                    ? `⚡ Instant Studio Audio active (${st.prebakedCount} pre-baked clips · ${st.idbCachedClipCount} cached offline)`
+                    : (st.kokoroState === 'error'
+                      ? `Local model offline (${escapeHtml(st.kokoroError || 'using system fallback')})`
+                      : 'Load compact 86 MB local model for custom phrases & alternate personas')))}</span>
+              ${(st.kokoroState === 'idle' || st.kokoroState === 'error') ? `<button type="button" data-action="voice-load-kokoro" class="btn btn-sm btn-primary">Load Local AI</button>` : ''}
             </div>
             ${st.kokoroState === 'loading' ? `<div class="progress-track"><div class="progress-fill" style="width:${Math.max(6, st.kokoroProgress)}%;"></div></div>` : ''}
           </div>
@@ -4529,13 +5064,108 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       return chunks;
     }
 
+    const IRREGULAR_PHRASE_FORMS = {
+      get: ['got', 'gotten', 'gives', 'gave'],
+      have: ['has', 'had'],
+      take: ['took', 'taken'],
+      go: ['went', 'gone'],
+      come: ['came'],
+      keep: ['kept'],
+      sleep: ['slept'],
+      run: ['ran'],
+      hold: ['held'],
+      leave: ['left'],
+      find: ['found'],
+      see: ['saw', 'seen'],
+      do: ['did', 'done', 'does'],
+      fall: ['fell', 'fallen'],
+      bite: ['bit', 'bitten'],
+      throw: ['threw', 'thrown'],
+      in: ['into']
+    };
+
+    const FLEX_PHRASE_STOPWORDS = new Set([
+      'be', 'am', 'is', 'are', 'was', 'were', 'been', 'being',
+      'your', 'my', 'his', 'her', 'their', 'our', 'one', 'ones',
+      'someone', 'something', 'it', "it's", 'its', "i'm", "you're",
+      'a', 'an', 'the'
+    ]);
+
+    function extractPhraseMatchVariants(item) {
+      const raw = String(item?.phrase || '').trim();
+      if (!raw) return [];
+      const quoted = Array.from(raw.matchAll(/["“]([^"”]+)["”]/g), m => m[1]).filter(Boolean);
+      const seeds = quoted.length > 0 ? quoted : [raw];
+      const out = [];
+      for (const m of raw.matchAll(/\(([a-z0-9']{2,8})\)/gi)) {
+        const acr = normalizeForCompare(m[1]);
+        if (acr && !['to', 'on', 'at', 'in', 'of', 'or'].includes(acr) && !out.includes(acr)) {
+          out.push(acr);
+        }
+      }
+      for (const seed of seeds) {
+        const cleaned = seed.replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ');
+        for (const part of cleaned.split('/')) {
+          const p = part.replace(/\.\.\.+/g, ' ').trim().replace(/^to\s+/i, '').trim();
+          const n = normalizeForCompare(p);
+          if (n && !out.includes(n)) out.push(n);
+        }
+      }
+      return out;
+    }
+
+    function getCleanStarterPhrase(item) {
+      const raw = String(item?.phrase || '').trim();
+      if (!raw) return '';
+      const firstQuoted = raw.match(/["“]([^"”]+)["”]/);
+      let base = (firstQuoted && firstQuoted[1] ? firstQuoted[1] : raw)
+        .replace(/\[someone's\]/gi, 'my')
+        .replace(/\[someone\/something\]/gi, 'that')
+        .replace(/\[someone\]/gi, 'someone')
+        .replace(/\[doing something\]/gi, 'doing that')
+        .replace(/\[something\]/gi, 'this')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/\([^)]*\)/g, '')
+        .split('/')[0]
+        .replace(/\.\.\.+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (/^to\s+/i.test(base) && !/^to\s+(be\s+fair|cut\s+a\s+long\s+story\s+short)\b/i.test(base)) {
+        base = base.replace(/^to\s+/i, '').trim();
+      }
+      return base;
+    }
+
+    function phraseWordMatches(targetWord, textWordsSet, normText) {
+      if (textWordsSet.has(targetWord)) return true;
+      if (targetWord.length >= 4 && normText.includes(targetWord)) return true;
+      if (targetWord.length === 3 && Array.from(textWordsSet).some(tw => tw.startsWith(targetWord))) return true;
+      if (targetWord.length >= 4 && targetWord.endsWith('e') && Array.from(textWordsSet).some(tw => tw.startsWith(targetWord.slice(0, -1)))) return true;
+      if (targetWord.length >= 5 && targetWord.endsWith('ed') && (textWordsSet.has(targetWord.slice(0, -2)) || textWordsSet.has(targetWord.slice(0, -1)))) return true;
+      if (targetWord.length >= 6 && targetWord.endsWith('ing') && (textWordsSet.has(targetWord.slice(0, -3)) || textWordsSet.has(targetWord.slice(0, -3) + 'e'))) return true;
+      const alts = IRREGULAR_PHRASE_FORMS[targetWord] || [];
+      return alts.some(alt => textWordsSet.has(alt));
+    }
+
+    function matchesTargetExpression(text, item) {
+      const normText = normalizeForCompare(String(text || '').replace(/-/g, ' '));
+      if (!normText || !item) return false;
+      const variants = extractPhraseMatchVariants(item).map(v => v.replace(/-/g, ' ').replace(/\s+/g, ' ').trim());
+      if (!variants.length) return normText.length >= 12;
+      const textWordsSet = new Set(normText.split(' ').filter(Boolean));
+      return variants.some(v => {
+        if (v.length >= 2 && normText.includes(v)) return true;
+        const vWords = v.split(' ').filter(w => w.length >= 2);
+        const core = vWords.filter(w => !FLEX_PHRASE_STOPWORDS.has(w));
+        const activeWords = core.length > 0 ? core : vWords;
+        if (!activeWords.length) return false;
+        const hits = activeWords.filter(w => phraseWordMatches(w, textWordsSet, normText)).length;
+        return hits >= Math.max(1, Math.ceil(activeWords.length * 0.7));
+      });
+    }
+
     function checkSandboxDraftContainsPhrase(draft, item) {
-      const normDraft = normalizeForCompare(draft);
-      if (!normDraft || !item) return false;
-      const cleanPhrase = normalizeForCompare(getCleanPhraseLabel(item).replace(/\[.*?\]/g, ''));
-      if (cleanPhrase && normDraft.includes(cleanPhrase)) return true;
-      const anchors = cleanPhrase.split(' ').filter(w => w.length >= 4);
-      return anchors.length > 0 && anchors.every(w => normDraft.includes(w));
+      return matchesTargetExpression(draft, item);
     }
 
     function syncDialogueTurnFields(step) {
@@ -4854,10 +5484,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           if (batch.length >= 2) steps.push(createStep('match', batch[0], { pairs: batch }));
         }
       } else if (mode === 'mixed-spotlight') {
-        const rot = ['teach', 'upgrade', 'cloze', 'builder', 'dialogue'];
+        const rot = ['upgrade', 'cloze', 'builder', 'listen', 'dialogue'];
         shuffled.slice(0, 5).forEach((c, idx) => {
           if (c.status === 'new') steps.push(createStep('teach', c));
-          steps.push(createStep(rot[(idx + 1) % rot.length], c));
+          steps.push(createStep(rot[idx % rot.length], c));
         });
       } else {
         steps = shuffled.slice(0, 6).map(c => createStep(mode, c));
@@ -4883,11 +5513,36 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       });
     }
 
+    function clearPracticeAutoPlayTimer() {
+      if (autoAudioTimer) {
+        clearTimeout(autoAudioTimer);
+        autoAudioTimer = null;
+      }
+    }
+
+    function practicePlayListenAudio(slow = false) {
+      clearPracticeAutoPlayTimer();
+      const step = currentLessonStep();
+      if (!step || !step.item) return;
+      const textToPlay = step.type === 'listen'
+        ? step.listenAudioText
+        : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase));
+      if (!textToPlay) return;
+      LexisVoice.speak({
+        text: textToPlay,
+        accent: 'US',
+        rate: slow ? 0.75 : null,
+        key: slow ? 'lst-slow' : `lesson-auto-${step.type}`,
+        silent: true
+      });
+    }
+
     function openLessonSession(cfg) {
       closeStreakPopover();
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
       LexisVoice.stop();
+      LexisVoice.unlock();
       appState.lesson = {
         ...cfg,
         index: 0,
@@ -4909,7 +5564,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     function closeLesson() {
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
       LexisVoice.stop();
       appState.lesson = null;
@@ -4924,19 +5579,26 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     function triggerAutoAudioForCurrentStep() {
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       const step = currentLessonStep();
       if (!step || !step.item) return;
       LexisVoice.prefetch({ text: step.item.speechText || step.item.phrase, accent: 'US' });
-      if (step.item.upgraded) LexisVoice.prefetch({ text: step.item.upgraded, accent: 'US' });
+      if (step.item.upgraded) LexisVoice.prefetch({ text: step.item.upgraded, accent: 'US', lowPriority: true });
+      if (Array.isArray(step.item.dialogues) && step.item.dialogues[0]?.lines) {
+        LexisVoice.prefetchDialogue(step.item.dialogues[0].lines, 'US', true);
+      }
 
       if (step.type === 'teach' || step.type === 'listen' || step.type === 'dialogue') {
-        const textToPlay = step.type === 'listen'
-          ? step.listenAudioText
-          : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase));
+        const expectedStep = step;
         autoAudioTimer = setTimeout(() => {
-          if (currentLessonStep() === step && textToPlay) {
-            LexisVoice.speak({ text: textToPlay, accent: 'US', key: `lesson-auto-${step.type}`, silent: true });
+          autoAudioTimer = null;
+          if (
+            currentLessonStep() === expectedStep &&
+            !expectedStep.answered &&
+            !appState.speakingKey &&
+            !appState.loadingAudioKey
+          ) {
+            practicePlayListenAudio(false);
           }
         }, 200);
       }
@@ -5126,7 +5788,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (step.listenSubmode === 'dictation') {
           const cleanAttempt = normalizeForCompare(step.typedValue);
           if (!cleanAttempt) return;
-          const matchesPhrase = cleanAttempt.includes(normalizeForCompare(getCleanPhraseLabel(item).replace(/\[.*?\]/g, '')));
+          const matchesPhrase = matchesTargetExpression(step.typedValue, item);
           const matchesFull = levenshteinDistance(cleanAttempt, normalizeForCompare(step.listenAudioText)) <= 3;
           const isOk = matchesPhrase || matchesFull;
           await finalizeGradedStep(step, isOk, {
@@ -5212,7 +5874,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     function previousLessonStep() {
       const L = appState.lesson;
       if (!L) return;
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
       LexisVoice.stop();
       if (L.finished) {
@@ -5233,7 +5895,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!L) return;
       const idx = Math.floor(Number(targetIdx));
       if (!Number.isFinite(idx) || idx < 0 || idx > L.maxIndex || idx >= L.steps.length) return;
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
       LexisVoice.stop();
       L.finished = false;
@@ -5245,9 +5907,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     function advanceLessonStep() {
       const L = appState.lesson;
       if (!L || L.finished) return;
-      clearTimeout(autoAudioTimer);
+      clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
       LexisVoice.stop();
+      LexisVoice.unlock();
       L.completedCount++;
       if (L.index + 1 >= L.steps.length) {
         L.finished = true;
@@ -6080,6 +6743,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (action === 'close-modal') { closeModal(el.dataset.modal); return; }
       if (action === 'speak') {
         e.stopPropagation();
+        clearPracticeAutoPlayTimer();
         const rateNum = el.dataset.rate ? Number(el.dataset.rate) : null;
         LexisVoice.speak({
           text: el.dataset.speak || '',
@@ -6087,6 +6751,20 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           rate: Number.isFinite(rateNum) && rateNum > 0 ? rateNum : null,
           key: el.dataset.audioKey || 'play'
         });
+        return;
+      }
+      if (action === 'speak-dialogue') {
+        e.stopPropagation();
+        clearPracticeAutoPlayTimer();
+        const item = appState.itemsById.get(el.dataset.id || '');
+        const dlg = item?.dialogues?.[Number(el.dataset.dlgIdx || 0)];
+        if (dlg?.lines?.length) {
+          LexisVoice.speakSequence({
+            lines: dlg.lines,
+            accent: el.dataset.accent || 'US',
+            key: el.dataset.audioKey || 'dialogue'
+          });
+        }
         return;
       }
       if (action === 'copy-text') { e.stopPropagation(); copyToClipboard(el.dataset.copy || '', 'Copied natural phrasing'); return; }
@@ -6186,7 +6864,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         const acc = el.dataset.accent || 'US';
         const sample = acc === 'UK'
           ? "Fair point — let's circle back once the dust settles a bit."
-          : 'Honestly, that phrasing sounds way more natural in everyday conversation.';
+          : "For what it's worth, I think you'd thrive in that role.";
         LexisVoice.speak({ text: sample, accent: acc, key: `preview-${acc}` });
         return;
       }
@@ -6280,10 +6958,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (action === 'sandbox-insert-phrase') {
         const step = currentLessonStep();
         if (step && !step.answered) {
-          const clean = getCleanPhraseLabel(step.item).replace(/\[.*?\]/g, '').trim();
-          step.draft = step.draft ? `${step.draft.trim()} ${clean} ` : `${clean.charAt(0).toUpperCase() + clean.slice(1)}, `;
-          renderLesson();
-          document.getElementById('sandbox-draft-input')?.focus();
+          const clean = getCleanStarterPhrase(step.item);
+          if (clean) {
+            step.draft = step.draft.trim() ? `${step.draft.trim()} ${clean} ` : `${clean.charAt(0).toUpperCase() + clean.slice(1)} `;
+            renderLesson();
+            document.getElementById('sandbox-draft-input')?.focus();
+          }
         }
         return;
       }

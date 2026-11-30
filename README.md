@@ -18,7 +18,7 @@ Zero-build, offline-capable static web app ([`index.html`](index.html)) for upgr
     5. **Audio Recall**: Listen at `1.0×` or `0.75×` slow cadence in US or UK accents before revealing text (Choose or Dictation).
     6. **Real-Life Dialogue Roleplay**: Step into multi-turn workplace and everyday conversations to pick the natural reply.
     7. **Active Sandbox**: Write your own sentence with live target-phrase detection, self-check rubric, and model audio.
-- **Natural Voice Studio (`LexisVoice`)**: On-device **Kokoro-82M** (WebGPU/WASM) and **Piper VITS** neural voices plus ranked system **US & UK** voices, hover audio prefetching, and `0.75×` slow articulation.
+- **Natural Voice Studio (`LexisVoice`)**: Instant pre-baked studio **US & UK** neural audio + **2-speaker dialogues** (`data/audio/clips/*.mp3`, cached offline in IndexedDB `audio_cache`), backed by on-device **Kokoro-82M** (86 MB WebGPU/WASM), **Piper VITS**, and ranked system voices with `0.75×` slow articulation.
 - **Fluency Playbook & Compact Accordion Library**: Built-in style guides (*Softeners*, *Diplomatic Pushback*, *Clefts & Inversion*, *Spoken Slang*, *US vs. UK Nuance*) and a searchable, chip-filtered Phrasebook.
 - **Sharded IndexedDB Storage (`LexisDB_v1`)**: Curated and custom packs (`data/packs/*.json`) are stored separately from your SRS mastery history so updating packs never overwrites progress.
 
