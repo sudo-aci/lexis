@@ -693,6 +693,39 @@
     .strength-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
     .strength-dot.filled { background: var(--success); }
 
+    .star-btn {
+      width: 32px; height: 32px; border-radius: var(--r-full); border: 1px solid var(--border);
+      background: var(--card); color: var(--faint); font-size: 0.9rem; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+    }
+    .star-btn:hover { border-color: var(--accent-border); color: var(--accent); background: var(--accent-soft); }
+    .star-btn.is-starred { border-color: var(--accent-border); color: var(--accent); background: var(--accent-soft); }
+    .pill-tricky { background: var(--err-bg); color: var(--err); }
+    .stat-pill-immersion.is-en-only { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary); }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 3px var(--err-bg); }
+      50% { box-shadow: 0 0 0 7px var(--err-bg); }
+    }
+    .echo-rec-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
+      padding: 0.78rem 1.45rem; border-radius: var(--r-full); border: 1.5px solid var(--primary-dark);
+      background: var(--primary); color: var(--primary-fg); font-size: 0.92rem; font-weight: 700; min-height: 48px;
+      transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .echo-rec-btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .echo-rec-btn.is-recording {
+      background: var(--err); border-color: var(--err-dark); color: #FFFFFF;
+      animation: micPulse 1.4s ease-in-out infinite;
+    }
+    html.dark .echo-rec-btn.is-recording { color: #151412; }
+    .skeleton-hint {
+      padding: 0.58rem 0.88rem; border-radius: var(--r-md); background: var(--warn-bg);
+      border: 1px solid var(--warn-border); color: var(--warn); font-family: var(--font-mono);
+      font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em;
+    }
+
     .lesson-parts-grid { display: grid; grid-template-columns: 1fr; gap: 0.65rem; margin-bottom: 1.25rem; }
     .lesson-part-card {
       display: flex; align-items: center; justify-content: space-between; gap: 0.85rem;
@@ -798,6 +831,7 @@
         <div class="header-right">
           <button type="button" id="header-streak-pill" data-action="toggle-streak-popover" aria-haspopup="dialog" aria-expanded="false" aria-controls="streak-popover" class="stat-pill stat-pill-streak" title="View 7-day study habit">0d</button>
           <button type="button" id="header-xp-pill" data-action="toggle-streak-popover" aria-haspopup="dialog" aria-expanded="false" aria-controls="streak-popover" class="stat-pill stat-pill-xp" title="View daily XP goal &amp; habit">0/60 XP</button>
+          <button type="button" id="btn-cue-toggle" data-action="toggle-immersion" class="stat-pill stat-pill-immersion mono" aria-label="Toggle English-Only Immersion Mode" title="Toggle EN + PL vs. English-Only Immersion (I)"><span id="header-cue-label">EN+PL</span></button>
           <button type="button" id="btn-voice-studio" data-action="open-voices" class="stat-pill" aria-label="Natural Voice Studio" title="Natural US &amp; UK Voice Studio (V)">
             <span id="header-voice-dot" class="voice-dot"></span>
             <span id="header-voice-label" class="stat-pill-voice-lbl">Voices</span>
@@ -863,18 +897,20 @@
         <div id="review-back-slot" class="context-back-bar hidden"></div>
         <div class="page-head">
           <h1 class="page-h1">Review &amp; Practice</h1>
-          <p class="page-sub">Lock in idiomatic English with 5-level spaced repetition, real conversations, and active production.</p>
+          <p class="page-sub">Lock in idiomatic English with 6-stage adaptive spaced repetition, active-production mastery gates, and voice shadowing.</p>
         </div>
         <div id="review-hero-slot"></div>
         <div id="review-quests-slot"></div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.65rem;">
-          <h2 style="font-size:1.05rem;font-weight:700;">Skill Drills</h2>
+          <h2 style="font-size:1.05rem;font-weight:700;">Skill Drills <span style="font-size:0.75rem;font-weight:500;color:var(--muted);">· ★ unlocks Mastered gate</span></h2>
         </div>
         <div class="chip-scroll" id="review-scope-chips" style="margin-bottom:0.9rem;" aria-label="Practice scope">
           <button type="button" id="chip-scope-unit" data-action="set-review-scope" data-scope="unit" class="chip active">Active Unit</button>
-          <button type="button" data-action="set-review-scope" data-scope="due" class="chip">Due &amp; Practicing</button>
-          <button type="button" data-action="set-review-scope" data-scope="today" class="chip">Today's Spotlight</button>
+          <button type="button" id="chip-scope-due" data-action="set-review-scope" data-scope="due" class="chip">⏰ Due Review</button>
+          <button type="button" id="chip-scope-today" data-action="set-review-scope" data-scope="today" class="chip">Today's Spotlight</button>
+          <button type="button" id="chip-scope-tricky" data-action="set-review-scope" data-scope="tricky" class="chip">⚡ Tricky</button>
+          <button type="button" id="chip-scope-starred" data-action="set-review-scope" data-scope="starred" class="chip">★ Saved</button>
           <button type="button" data-action="set-review-scope" data-scope="Everyday" class="chip">Everyday</button>
           <button type="button" data-action="set-review-scope" data-scope="Workplace" class="chip">Workplace</button>
           <button type="button" data-action="set-review-scope" data-scope="Syntax" class="chip">Syntax &amp; Flow</button>
@@ -885,13 +921,21 @@
         </div>
 
         <div class="drill-grid">
-          <button type="button" data-action="start-drill" data-mode="upgrade" class="drill-card">
-            <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg></span>
-            <span><span class="drill-title">Precision Upgrade</span><span class="drill-desc">Swap flat textbook English for crisp native choices</span></span>
+          <button type="button" data-action="start-drill" data-mode="recall" class="drill-card">
+            <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg></span>
+            <span><span class="drill-title">Full-Chunk Recall ★</span><span class="drill-desc">Type the complete multi-word idiom from context &amp; meaning</span></span>
+          </button>
+          <button type="button" data-action="start-drill" data-mode="echo" class="drill-card">
+            <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>
+            <span><span class="drill-title">Listen &amp; Echo Shadowing ★</span><span class="drill-desc">Shadow studio cadence aloud with local mic A/B playback</span></span>
           </button>
           <button type="button" data-action="start-drill" data-mode="dialogue" class="drill-card">
             <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-            <span><span class="drill-title">Real-Life Dialogues</span><span class="drill-desc">Reply naturally inside Slack &amp; everyday chats</span></span>
+            <span><span class="drill-title">Real-Life Dialogues</span><span class="drill-desc">Pick authentic replies while dodging L1 calques &amp; tone clashes</span></span>
+          </button>
+          <button type="button" data-action="start-drill" data-mode="upgrade" class="drill-card">
+            <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg></span>
+            <span><span class="drill-title">Precision Upgrade</span><span class="drill-desc">Swap flat textbook English for crisp native choices</span></span>
           </button>
           <button type="button" data-action="start-drill" data-mode="cloze" class="drill-card">
             <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>
@@ -899,7 +943,7 @@
           </button>
           <button type="button" data-action="start-drill" data-mode="builder" class="drill-card">
             <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="7" height="5" rx="1.5"/><rect x="14" y="5" width="7" height="5" rx="1.5"/><rect x="3" y="14" width="11" height="5" rx="1.5"/><rect x="17" y="14" width="4" height="5" rx="1.5"/></svg></span>
-            <span><span class="drill-title">Sentence Builder</span><span class="drill-desc">Assemble idiomatic clauses chunk by chunk</span></span>
+            <span><span class="drill-title">Sentence Builder ★</span><span class="drill-desc">Assemble idiomatic clauses — unhinted at higher SRS stages</span></span>
           </button>
           <button type="button" data-action="start-drill" data-mode="match" class="drill-card">
             <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/></svg></span>
@@ -911,7 +955,7 @@
           </button>
           <button type="button" data-action="start-drill" data-mode="sandbox" class="drill-card">
             <span class="drill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-            <span><span class="drill-title">Active Sandbox</span><span class="drill-desc">Draft your own sentence with live phrase detection</span></span>
+            <span><span class="drill-title">Active Sandbox ★</span><span class="drill-desc">Draft your own sentence with live phrase detection</span></span>
           </button>
         </div>
       </section>
@@ -943,6 +987,9 @@
 
         <div class="chip-scroll" id="library-filter-chips" style="margin-bottom:0.85rem;">
           <button type="button" data-action="set-lib-filter" data-filter="all" class="chip active">All</button>
+          <button type="button" data-action="set-lib-filter" data-filter="due" class="chip">⏰ Due</button>
+          <button type="button" data-action="set-lib-filter" data-filter="starred" class="chip">★ Saved</button>
+          <button type="button" data-action="set-lib-filter" data-filter="tricky" class="chip">⚡ Tricky</button>
           <button type="button" data-action="set-lib-filter" data-filter="B2-C1" class="chip">B2–C1</button>
           <button type="button" data-action="set-lib-filter" data-filter="C1" class="chip">C1</button>
           <button type="button" data-action="set-lib-filter" data-filter="C2" class="chip">C2</button>
@@ -1191,10 +1238,11 @@
       </div>
       <div class="settings-group" style="font-size:0.84rem;">
         <div class="settings-row"><span>Switch Top Views (or Pick Choice 1–4 in Lesson)</span><span><kbd>1</kbd> – <kbd>4</kbd></span></div>
-        <div class="settings-row"><span>Check Answer / Continue Lesson</span><kbd>Enter</kbd></div>
+        <div class="settings-row"><span>Check Answer / Reveal Card / Continue</span><span><kbd>Enter</kbd> / <kbd>Space</kbd></span></div>
         <div class="settings-row"><span>Previous / Next Lesson Step (or Spotlight Card)</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
-        <div class="settings-row"><span>Play Audio (Normal US / Slow 0.75×)</span><span><kbd>A</kbd> <kbd>S</kbd></span></div>
-        <div class="settings-row"><span>Play UK Accent Audio</span><kbd>U</kbd></div>
+        <div class="settings-row"><span>Play Audio (Normal US / Slow 0.75× / UK / Shadow Mic)</span><span><kbd>A</kbd> <kbd>S</kbd> <kbd>U</kbd> <kbd>R</kbd></span></div>
+        <div class="settings-row"><span>Toggle Hint / Peek Idiom in Lesson</span><kbd>H</kbd></div>
+        <div class="settings-row"><span>Bookmark ★ / Mastery Override / Immersion</span><span><kbd>B</kbd> <kbd>M</kbd> <kbd>I</kbd></span></div>
         <div class="settings-row"><span>Open Natural Voice Studio</span><kbd>V</kbd></div>
         <div class="settings-row"><span>Focus Phrasebook Search</span><kbd>/</kbd></div>
         <div class="settings-row"><span>Close Active Modal or Lesson</span><kbd>Esc</kbd></div>
@@ -1208,13 +1256,24 @@
     // ==================== CONSTANTS, CURRICULUM & PLAYBOOK DATA ====================
     const MANIFEST_URL = 'data/manifest.json';
     const LIBRARY_PAGE_SIZE = 20;
-    const SRS_INTERVAL_HOURS = [0, 12, 24, 72, 168, 504];
+    const SRS_INTERVAL_HOURS = [0, 4, 24, 72, 168, 504, 1440];
+    const SRS_INTERVALS_MS = {
+      0: 0,
+      1: 4 * 3600 * 1000,        // Stage 1: 4h
+      2: 24 * 3600 * 1000,       // Stage 2: 1d
+      3: 3 * 24 * 3600 * 1000,   // Stage 3: 3d
+      4: 7 * 24 * 3600 * 1000,   // Stage 4: 7d (Active-Production Mastery Gate)
+      5: 21 * 24 * 3600 * 1000,  // Stage 5: 21d Mastered
+      6: 60 * 24 * 3600 * 1000   // Stage 5+: 60d Expanding Mastered
+    };
+    const SRS_STAGE_SHORT_LABELS = { 0: 'New', 1: '4h', 2: '1d', 3: '3d', 4: '7d', 5: '21d+' };
 
     const STORAGE = {
       LEGACY_ITEMS: 'lexis_pr_items_v4',
       TODAY_IDS: 'lexis_pr_today_ids_v6',
       TODAY_DATE: 'lexis_pr_today_date_v6',
       SPOTLIGHT_OPEN: 'lexis_spotlight_open_v1',
+      SPOTLIGHT_MODE: 'lexis_spotlight_mode_v1',
       CEFR_ROTATION_OFFSET: 'lexis_pr_cefr_rotation_v1',
       THEME: 'lexis_pr_theme_v4',
       ACTIVE_UNIT: 'lexis_active_unit_v1',
@@ -2063,6 +2122,9 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       reviewScope: 'unit',
       cueMode: localStorage.getItem(STORAGE.CUE_MODE) || 'en_pl', // 'en_pl' | 'en' | 'pl'
       spotlightOpen: localStorage.getItem(STORAGE.SPOTLIGHT_OPEN) === '1',
+      spotlightMode: localStorage.getItem(STORAGE.SPOTLIGHT_MODE) === 'recall' ? 'recall' : 'study',
+      todayBridgeOpen: false,
+      revealedRecallIds: new Set(),
       todayIds: [],
       todayIndex: 0,
       speakingKey: null,
@@ -2079,6 +2141,27 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       stats: sanitizeStats(null, 60),
       lesson: null
     };
+
+    function syncCueToggleUI() {
+      const btn = document.getElementById('btn-cue-toggle');
+      const lbl = document.getElementById('header-cue-label');
+      const isEnOnly = appState.cueMode === 'en';
+      if (lbl) lbl.textContent = isEnOnly ? 'EN Only' : (appState.cueMode === 'pl' ? 'PL+EN' : 'EN+PL');
+      if (btn) btn.classList.toggle('is-en-only', isEnOnly);
+      const sel = document.getElementById('select-cue-mode');
+      if (sel && sel.value !== appState.cueMode) sel.value = appState.cueMode;
+    }
+
+    function toggleImmersionMode() {
+      appState.cueMode = appState.cueMode === 'en' ? 'en_pl' : 'en';
+      try { localStorage.setItem(STORAGE.CUE_MODE, appState.cueMode); } catch (_) {}
+      syncCueToggleUI();
+      renderAll();
+      if (appState.lesson) renderLesson();
+      showToast(appState.cueMode === 'en'
+        ? 'English-Only Immersion ON — Polish cues hidden'
+        : 'EN + PL Mode ON — Polish contrastive cues visible');
+    }
 
     let toastTimer = null;
     function showToast(msg) {
@@ -3361,85 +3444,303 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       renderGlobalStats();
     }
 
+    function normalizeProgressRecord(raw, fallbackId = '') {
+      const obj = (raw && typeof raw === 'object')
+        ? raw
+        : (typeof raw === 'string' ? { status: raw } : {});
+      const id = String(obj.id || fallbackId || '');
+      const rawStatus = ['new', 'practicing', 'mastered'].includes(obj.status) ? obj.status : 'new';
+
+      let srsStage;
+      if (Number.isInteger(obj.srsStage) && obj.srsStage >= 0 && obj.srsStage <= 5) {
+        srsStage = obj.srsStage;
+      } else if (typeof obj.srsLevel === 'number' && Number.isFinite(obj.srsLevel)) {
+        srsStage = (rawStatus === 'mastered' && obj.srsStage === undefined)
+          ? 5
+          : Math.min(5, Math.max(0, Math.floor(obj.srsLevel)));
+      } else if (rawStatus === 'mastered') {
+        srsStage = 5;
+      } else if (rawStatus === 'practicing') {
+        srsStage = Math.max(1, Math.min(3, Math.floor(Number(obj.streak) || 1)));
+      } else {
+        srsStage = 0;
+      }
+
+      const status = srsStage >= 5 ? 'mastered' : (srsStage >= 1 ? 'practicing' : 'new');
+      const updatedAt = (typeof obj.updatedAt === 'string' && obj.updatedAt) ? obj.updatedAt : new Date().toISOString();
+      const baseTimeMs = Number.isFinite(Date.parse(updatedAt)) ? Date.parse(updatedAt) : Date.now();
+
+      let nextDueAt = 0;
+      if (typeof obj.nextReviewAt === 'string' && obj.nextReviewAt && Number.isFinite(Date.parse(obj.nextReviewAt))) {
+        nextDueAt = Date.parse(obj.nextReviewAt);
+      } else if (typeof obj.nextDueAt === 'number' && Number.isFinite(obj.nextDueAt) && obj.nextDueAt > 0) {
+        nextDueAt = Math.trunc(obj.nextDueAt);
+      } else if (srsStage >= 1) {
+        nextDueAt = baseTimeMs + (SRS_INTERVALS_MS[srsStage] || SRS_INTERVALS_MS[1]);
+      }
+      if (srsStage === 0) nextDueAt = 0;
+      const nextReviewAt = nextDueAt > 0 ? new Date(nextDueAt).toISOString() : null;
+
+      return {
+        id,
+        status,
+        srsStage,
+        srsLevel: srsStage,
+        streak: Math.max(0, Math.trunc(Number(obj.streak) || 0)),
+        nextDueAt,
+        nextReviewAt,
+        lastReviewedAt: typeof obj.lastReviewedAt === 'string' ? obj.lastReviewedAt : null,
+        correctCount: Math.max(0, Math.trunc(Number(obj.correctCount) || 0)),
+        missedCount: Math.max(0, Math.trunc(Number(obj.missedCount) || 0)),
+        lapses: Math.max(0, Math.trunc(Number(obj.lapses) || 0)),
+        productionHits: Math.max(
+          rawStatus === 'mastered' && obj.productionHits === undefined ? 1 : 0,
+          Math.trunc(Number(obj.productionHits) || 0)
+        ),
+        masteryReps: Math.max(0, Math.trunc(Number(obj.masteryReps) || 0)),
+        starred: Boolean(obj.starred),
+        manualOverride: Boolean(obj.manualOverride),
+        updatedAt
+      };
+    }
+
+    function applyProgressFieldsToItem(item, prog) {
+      if (!item) return item;
+      const norm = normalizeProgressRecord(prog, item.id);
+      item.status = norm.status;
+      item.srsStage = norm.srsStage;
+      item.srsLevel = norm.srsLevel;
+      item.streak = norm.streak;
+      item.nextDueAt = norm.nextDueAt;
+      item.nextReviewAt = norm.nextReviewAt;
+      item.lastReviewedAt = norm.lastReviewedAt;
+      item.correctCount = norm.correctCount;
+      item.missedCount = norm.missedCount;
+      item.lapses = norm.lapses;
+      item.productionHits = norm.productionHits;
+      item.masteryReps = norm.masteryReps;
+      item.starred = norm.starred;
+      item.manualOverride = norm.manualOverride;
+      return item;
+    }
+
     function deriveSrsLevel(progressRow) {
       if (!progressRow) return 0;
-      if (typeof progressRow.srsLevel === 'number' && Number.isFinite(progressRow.srsLevel)) {
-        return Math.min(5, Math.max(0, Math.floor(progressRow.srsLevel)));
+      return normalizeProgressRecord(progressRow, progressRow.id || '').srsStage;
+    }
+
+    function isItemDue(item, nowMs = Date.now()) {
+      if (!item) return false;
+      const stage = Number.isInteger(item.srsStage) ? item.srsStage : (item.srsLevel || 0);
+      if (stage <= 0) return false;
+      const dueMs = (typeof item.nextDueAt === 'number' && item.nextDueAt > 0)
+        ? item.nextDueAt
+        : (item.nextReviewAt ? Date.parse(item.nextReviewAt) : NaN);
+      return Number.isFinite(dueMs) && dueMs <= nowMs;
+    }
+
+    function isItemTricky(item) {
+      if (!item) return false;
+      const lapses = item.lapses || 0;
+      const missed = item.missedCount || 0;
+      const correct = item.correctCount || 0;
+      return lapses >= 1 || (missed >= 2 && missed >= correct);
+    }
+
+    function formatRelativeDue(item, nowMs = Date.now()) {
+      if (!item || !(item.srsStage || item.srsLevel)) return 'New';
+      const dueMs = (typeof item.nextDueAt === 'number' && item.nextDueAt > 0)
+        ? item.nextDueAt
+        : (item.nextReviewAt ? Date.parse(item.nextReviewAt) : NaN);
+      if (!Number.isFinite(dueMs)) return SRS_STAGE_SHORT_LABELS[item.srsStage || 1] || '';
+      const diffMs = dueMs - nowMs;
+      if (diffMs <= 0) return 'Due now';
+      const hours = Math.round(diffMs / (3600 * 1000));
+      if (hours < 24) return `in ${Math.max(1, hours)}h`;
+      const days = Math.round(diffMs / (24 * 3600 * 1000));
+      return `in ${Math.max(1, days)}d`;
+    }
+
+    function computeSrsOutcome(prevRawRecord, { isCorrect, isProduction = false, nowMs = Date.now() }) {
+      const prev = normalizeProgressRecord(prevRawRecord, prevRawRecord?.id || '');
+      const prevStage = prev.srsStage;
+      const nowIso = new Date(nowMs).toISOString();
+
+      let nextStage = prevStage;
+      let nextIntervalMs = SRS_INTERVALS_MS[1];
+      let streak = prev.streak;
+      let correctCount = prev.correctCount;
+      let missedCount = prev.missedCount;
+      let lapses = prev.lapses;
+      let productionHits = prev.productionHits;
+      let masteryReps = prev.masteryReps;
+      let gatedByProduction = false;
+      let promotedToMastered = false;
+      let lapsedFromMastered = false;
+
+      if (isCorrect) {
+        streak += 1;
+        correctCount += 1;
+        if (isProduction) productionHits += 1;
+
+        if (prevStage < 4) {
+          nextStage = prevStage + 1;
+          nextIntervalMs = SRS_INTERVALS_MS[nextStage];
+        } else if (prevStage === 4) {
+          if (productionHits >= 1) {
+            nextStage = 5;
+            masteryReps = 0;
+            nextIntervalMs = SRS_INTERVALS_MS[5]; // 21d
+            promotedToMastered = true;
+          } else {
+            nextStage = 4;
+            nextIntervalMs = SRS_INTERVALS_MS[4]; // 7d — awaits >= 1 active-production hit
+            gatedByProduction = true;
+          }
+        } else {
+          // Resurfaced Stage 5 Mastered item reviewed cleanly -> expand to 60d
+          nextStage = 5;
+          masteryReps += 1;
+          nextIntervalMs = SRS_INTERVALS_MS[6]; // 60d
+        }
+      } else {
+        streak = Math.max(0, streak - 1);
+        missedCount += 1;
+        if (prevStage >= 2) lapses += 1;
+        if (prevStage >= 5) {
+          nextStage = 3;
+          masteryReps = 0;
+          nextIntervalMs = SRS_INTERVALS_MS[2]; // 1d quick recovery
+          lapsedFromMastered = true;
+        } else {
+          nextStage = Math.max(1, prevStage - 2);
+          nextIntervalMs = SRS_INTERVALS_MS[1]; // 4h
+        }
       }
-      if (progressRow.status === 'mastered') return 4;
-      if (progressRow.status === 'practicing') return Math.max(1, Math.min(3, progressRow.streak || 1));
-      return 0;
+
+      const status = nextStage >= 5 ? 'mastered' : 'practicing';
+      const nextDueAt = nowMs + nextIntervalMs;
+      const nextReviewAt = new Date(nextDueAt).toISOString();
+
+      const nextRecord = {
+        ...prev,
+        status,
+        srsStage: nextStage,
+        srsLevel: nextStage,
+        streak,
+        nextDueAt,
+        nextReviewAt,
+        lastReviewedAt: nowIso,
+        correctCount,
+        missedCount,
+        lapses,
+        productionHits,
+        masteryReps,
+        manualOverride: false,
+        updatedAt: nowIso
+      };
+
+      return {
+        record: nextRecord,
+        prevStage,
+        nextStage,
+        gatedByProduction,
+        promotedToMastered,
+        lapsedFromMastered,
+        intervalLabel: nextStage >= 5
+          ? (masteryReps >= 1 ? '60d' : '21d')
+          : (lapsedFromMastered ? '1d' : (SRS_STAGE_SHORT_LABELS[nextStage] || '4h'))
+      };
+    }
+
+    async function persistProgressRecord(record) {
+      const norm = normalizeProgressRecord(record, record.id);
+      appState.progressMap.set(norm.id, norm);
+      const live = appState.itemsById.get(norm.id) || appState.items.find(i => i.id === norm.id);
+      if (live) applyProgressFieldsToItem(live, norm);
+      renderGlobalStats();
+      await LexisDB.putOne('progress', norm);
+      return norm;
     }
 
     async function updateItemProgress(itemId, newStatus, streakDelta = 0, explicitSrsLevel = null) {
-      const prev = appState.progressMap.get(itemId) || { id: itemId, status: 'new', streak: 0, srsLevel: 0 };
+      const prev = normalizeProgressRecord(appState.progressMap.get(itemId), itemId);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
       const streak = Math.max(0, (prev.streak || 0) + streakDelta);
-      const prevLevel = deriveSrsLevel(prev);
-      const srsLevel = explicitSrsLevel !== null
+      let srsStage = explicitSrsLevel !== null
         ? Math.min(5, Math.max(0, explicitSrsLevel))
-        : (newStatus === 'mastered' ? Math.max(4, prevLevel) : (newStatus === 'practicing' ? Math.max(1, Math.min(3, prevLevel || 1)) : 0));
-      const now = Date.now();
-      const hours = SRS_INTERVAL_HOURS[srsLevel] ?? 0;
-      const record = {
+        : (newStatus === 'mastered' ? 5 : (newStatus === 'practicing' ? Math.max(1, Math.min(4, prev.srsStage || 1)) : 0));
+      let productionHits = newStatus === 'new' ? 0 : (srsStage >= 5 ? Math.max(1, prev.productionHits) : prev.productionHits);
+      let masteryReps = newStatus === 'new' ? 0 : prev.masteryReps;
+      const intervalMs = srsStage >= 1 ? (SRS_INTERVALS_MS[srsStage] || SRS_INTERVALS_MS[1]) : 0;
+      const nextDueAt = intervalMs ? (nowMs + intervalMs) : 0;
+
+      return persistProgressRecord({
+        ...prev,
         id: itemId,
-        status: newStatus,
-        srsLevel,
+        status: srsStage >= 5 ? 'mastered' : (srsStage >= 1 ? 'practicing' : 'new'),
+        srsStage,
+        srsLevel: srsStage,
         streak,
-        updatedAt: new Date(now).toISOString(),
-        nextDueAt: hours ? now + hours * 3600 * 1000 : 0
-      };
-      appState.progressMap.set(itemId, record);
-      const live = appState.itemsById.get(itemId);
-      if (live) {
-        live.status = record.status;
-        live.srsLevel = record.srsLevel;
-        live.streak = record.streak;
-        live.nextDueAt = record.nextDueAt;
-      }
-      renderGlobalStats();
-      await LexisDB.putOne('progress', record);
+        nextDueAt,
+        nextReviewAt: nextDueAt ? new Date(nextDueAt).toISOString() : null,
+        productionHits,
+        masteryReps,
+        manualOverride: true,
+        updatedAt: nowIso
+      });
     }
 
-    async function recordExerciseOutcome(itemId, isCorrect) {
-      if (!appState.itemsById.has(itemId)) return;
-      const curLevel = deriveSrsLevel(appState.progressMap.get(itemId));
-      if (isCorrect) {
-        const nextLevel = Math.min(5, curLevel + 1);
-        await updateItemProgress(itemId, nextLevel >= 2 ? 'mastered' : 'practicing', 1, nextLevel);
-      } else {
-        const nextLevel = Math.max(1, curLevel - 1);
-        await updateItemProgress(itemId, 'practicing', -1, nextLevel);
+    async function recordExerciseOutcome(itemId, isCorrect, isProduction = false, isRetry = false, explicitSessionMap = null) {
+      if (!appState.itemsById.has(itemId) || isRetry) return null;
+      const prev = normalizeProgressRecord(appState.progressMap.get(itemId), itemId);
+      const sessionMap = explicitSessionMap || appState.lesson?.srsSessionMap || null;
+      const prior = sessionMap ? sessionMap.get(itemId) : null;
+
+      if (!prior) {
+        const outcome = computeSrsOutcome(prev, { isCorrect, isProduction });
+        await persistProgressRecord(outcome.record);
+        if (sessionMap) {
+          sessionMap.set(itemId, { advanced: true, gatedAtStage4: Boolean(outcome.gatedByProduction) });
+        }
+        return outcome;
       }
+
+      // Subsequent exposure in the SAME lesson: prevent double-advancing stages (e.g. 3 -> 4 -> 5)
+      if (!isCorrect) {
+        const outcome = computeSrsOutcome(prev, { isCorrect: false, isProduction: false });
+        await persistProgressRecord(outcome.record);
+        sessionMap.set(itemId, { advanced: true, gatedAtStage4: false });
+        return outcome;
+      }
+
+      if (isProduction) {
+        if (prior.gatedAtStage4 && prev.srsStage === 4) {
+          // Item entered its earlier step already at Stage 4 and was held back solely by the production gate
+          const outcome = computeSrsOutcome(prev, { isCorrect: true, isProduction: true });
+          await persistProgressRecord(outcome.record);
+          sessionMap.set(itemId, { advanced: true, gatedAtStage4: false });
+          return outcome;
+        }
+        // Otherwise credit active-production hit without skipping the current stage's spacing interval
+        await persistProgressRecord({
+          ...prev,
+          correctCount: prev.correctCount + 1,
+          productionHits: prev.productionHits + 1,
+          updatedAt: new Date().toISOString()
+        });
+      }
+      return null;
     }
 
-    async function recordBatchExerciseOutcomes(itemIds, isCorrect) {
+    async function recordBatchExerciseOutcomes(itemIds, isCorrect, mistakenIds = []) {
       const uniqueIds = Array.from(new Set(itemIds || []));
-      const now = Date.now();
-      const records = [];
+      const badSet = new Set(mistakenIds || []);
       for (const itemId of uniqueIds) {
-        const live = appState.itemsById.get(itemId);
-        if (!live) continue;
-        const prev = appState.progressMap.get(itemId) || { id: itemId, status: 'new', streak: 0, srsLevel: 0 };
-        const curLevel = deriveSrsLevel(prev);
-        const nextLevel = isCorrect ? Math.min(5, curLevel + 1) : Math.max(1, curLevel - 1);
-        const nextStatus = isCorrect ? (nextLevel >= 2 ? 'mastered' : 'practicing') : 'practicing';
-        const streak = Math.max(0, (prev.streak || 0) + (isCorrect ? 1 : -1));
-        const hours = SRS_INTERVAL_HOURS[nextLevel] ?? 0;
-        const record = {
-          id: itemId, status: nextStatus, srsLevel: nextLevel, streak,
-          updatedAt: new Date(now).toISOString(),
-          nextDueAt: hours ? now + hours * 3600 * 1000 : 0
-        };
-        appState.progressMap.set(itemId, record);
-        live.status = record.status;
-        live.srsLevel = record.srsLevel;
-        live.streak = record.streak;
-        live.nextDueAt = record.nextDueAt;
-        records.push(record);
+        const cleanHit = Boolean(isCorrect && !badSet.has(itemId));
+        await recordExerciseOutcome(itemId, cleanHit, false, false);
       }
-      if (!records.length) return;
-      renderGlobalStats();
-      await LexisDB.putMany('progress', records);
     }
 
     async function cycleItemStatus(itemId) {
@@ -3447,11 +3748,28 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!item) return;
       const order = ['new', 'practicing', 'mastered'];
       const next = order[(order.indexOf(item.status) + 1) % order.length];
-      const nextLevel = next === 'mastered' ? 4 : (next === 'practicing' ? 1 : 0);
+      const nextLevel = next === 'mastered' ? 5 : (next === 'practicing' ? 1 : 0);
       await updateItemProgress(itemId, next, next === 'mastered' ? 2 : 0, nextLevel);
       renderAll();
       if (appState.lesson) renderLesson();
-      showToast(`Marked as ${next}`);
+      const labelMap = { new: 'New', practicing: 'Practicing (4h SRS)', mastered: 'Mastered (21d SRS)' };
+      showToast(`Status: ${labelMap[next] || next}`);
+    }
+
+    async function toggleItemStar(itemId) {
+      const item = appState.itemsById.get(itemId);
+      if (!item) return;
+      const prev = normalizeProgressRecord(appState.progressMap.get(itemId), itemId);
+      const nextStarred = !prev.starred;
+      await persistProgressRecord({
+        ...prev,
+        id: itemId,
+        starred: nextStarred,
+        updatedAt: new Date().toISOString()
+      });
+      renderAll();
+      if (appState.lesson) renderLesson();
+      showToast(nextStarred ? '★ Saved to Bookmarks' : 'Removed from Bookmarks');
     }
 
     async function migrateLegacyLocalStorageIfNeeded() {
@@ -3620,12 +3938,16 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     async function hydrateStateFromDB() {
-      const [rawItems, progressMap, packRows] = await Promise.all([
+      const [rawItems, rawProgressMap, packRows] = await Promise.all([
         LexisDB.getAll('items'),
         LexisDB.getAllProgressMap(),
         LexisDB.getAll('packs')
       ]);
-      appState.progressMap = progressMap;
+      const normalizedProgress = new Map();
+      rawProgressMap.forEach((row, id) => {
+        normalizedProgress.set(id, normalizeProgressRecord(row, id));
+      });
+      appState.progressMap = normalizedProgress;
       appState.installedPacks = new Map(packRows.map(p => [p.id, p]));
 
       const unitOrder = new Map(appState.units.map((u, idx) => [u.id, idx]));
@@ -3638,16 +3960,11 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       const byId = new Map();
       appState.items = rawItems.map(item => {
-        const prog = progressMap.get(item.id);
-        const srsLevel = deriveSrsLevel(prog);
-        const merged = {
+        const prog = normalizedProgress.get(item.id);
+        const merged = applyProgressFieldsToItem({
           ...item,
-          status: prog ? prog.status : 'new',
-          srsLevel,
-          streak: prog ? (prog.streak || 0) : 0,
-          nextDueAt: prog ? (prog.nextDueAt || 0) : 0,
           _searchText: buildSearchText(item)
-        };
+        }, prog);
         byId.set(merged.id, merged);
         return merged;
       });
@@ -3658,6 +3975,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         localStorage.setItem(STORAGE.ACTIVE_UNIT, appState.activeUnitId);
       }
       syncLibraryPackDropdown();
+      syncCueToggleUI();
       renderGlobalStats();
     }
 
@@ -3694,19 +4012,24 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     function buildBackupPayloadString() {
       const progress = {};
       appState.progressMap.forEach((row, id) => {
-        if (row && row.status && row.status !== 'new') {
-          progress[id] = {
-            status: row.status,
-            srsLevel: deriveSrsLevel(row),
-            streak: row.streak || 0,
-            nextDueAt: row.nextDueAt || 0,
-            updatedAt: row.updatedAt || new Date().toISOString()
-          };
+        if (!row) return;
+        const hasActivity = (row.status && row.status !== 'new')
+          || Boolean(row.starred)
+          || (row.correctCount || 0) > 0
+          || (row.missedCount || 0) > 0;
+        if (hasActivity) {
+          const norm = normalizeProgressRecord(row, id);
+          const { id: _omitId, ...serialized } = norm;
+          progress[id] = serialized;
         }
       });
       const customItems = appState.items
         .filter(item => (item.packId || 'custom') === 'custom')
-        .map(({ status, srsLevel, streak, nextDueAt, _searchText, ...clean }) => clean);
+        .map(({
+          status, srsStage, srsLevel, streak, nextDueAt, nextReviewAt, lastReviewedAt,
+          correctCount, missedCount, lapses, productionHits, masteryReps, starred, manualOverride,
+          _searchText, ...clean
+        }) => clean);
 
       return JSON.stringify({
         app: 'Lexis',
@@ -3728,7 +4051,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       a.download = `lexis-backup-${getTodayDateKey()}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Exported progress JSON backup');
+      showToast('Exported v6 SRS & bookmark backup JSON');
     }
 
     async function applyRestoredItems(rawJsonText) {
@@ -3736,14 +4059,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const now = new Date().toISOString();
 
       if (parsed && !Array.isArray(parsed) && (parsed.schemaVersion >= 5 || parsed.progress)) {
-        const progressRows = Object.entries(parsed.progress || {}).map(([id, val]) => ({
-          id: String(id),
-          status: typeof val === 'string' ? val : (val?.status || 'new'),
-          srsLevel: typeof val === 'object' && typeof val?.srsLevel === 'number' ? val.srsLevel : undefined,
-          streak: typeof val === 'object' && typeof val?.streak === 'number' ? val.streak : 0,
-          nextDueAt: typeof val === 'object' && typeof val?.nextDueAt === 'number' ? val.nextDueAt : 0,
-          updatedAt: (typeof val === 'object' && val?.updatedAt) ? val.updatedAt : now
-        }));
+        const progressRows = Object.entries(parsed.progress || {}).map(([id, val]) => {
+          const base = typeof val === 'string'
+            ? { id: String(id), status: val, updatedAt: now }
+            : { ...(val || {}), id: String(id), updatedAt: val?.updatedAt || now };
+          return normalizeProgressRecord(base, String(id));
+        });
         const customItems = (Array.isArray(parsed.customItems) ? parsed.customItems : [])
           .map((entry, idx) => normalizePhraseItem(entry, 'custom', idx))
           .filter(Boolean);
@@ -3769,7 +4090,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         await hydrateStateFromDB();
         initTodayBatch();
         renderAll();
-        showToast(`Restored ${progressRows.length} mastery record(s)`);
+        showToast(`Restored ${progressRows.length} SRS/bookmark record(s)`);
         return;
       }
 
@@ -3779,7 +4100,9 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       restoredItems.forEach((entry, idx) => {
         if (!entry || !entry.phrase) return;
         const id = String(entry.id || `restored-${Date.now()}-${idx}`);
-        if (entry.status && entry.status !== 'new') progressRows.push({ id, status: entry.status, updatedAt: now });
+        if ((entry.status && entry.status !== 'new') || entry.starred || Number.isInteger(entry.srsStage)) {
+          progressRows.push(normalizeProgressRecord({ ...entry, id, updatedAt: entry.updatedAt || now }, id));
+        }
         if (!appState.itemsById.has(id)) {
           const norm = normalizePhraseItem({ ...entry, id }, 'custom', idx);
           if (norm) customItems.push(norm);
@@ -3790,7 +4113,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       await hydrateStateFromDB();
       initTodayBatch();
       renderAll();
-      showToast(`Restored ${progressRows.length} mastery record(s)`);
+      showToast(`Restored ${progressRows.length} SRS/bookmark record(s)`);
     }
 
     async function restoreJsonBackupFile(event) {
@@ -3863,9 +4186,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         const el = clone.querySelector(`#${id}`);
         if (el) el.innerHTML = '';
       });
-      ['#guidebook-modal', '#voice-modal', '#settings-modal', '#shortcuts-modal', '#lesson-overlay', '#streak-popover'].forEach(sel => {
+      ['#guidebook-modal', '#voice-modal', '#settings-modal', '#shortcuts-modal', '#lesson-overlay', '#streak-popover', '#topnav-due-badge', '#mnav-due-dot'].forEach(sel => {
         clone.querySelector(sel)?.classList.add('hidden');
       });
+      const cueLbl = clone.querySelector('#header-cue-label');
+      if (cueLbl) cueLbl.textContent = 'EN+PL';
+      clone.querySelector('#btn-cue-toggle')?.classList.remove('is-en-only');
       const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3996,11 +4322,16 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       };
     }
 
-    function getDueItems() {
-      const now = Date.now();
-      return appState.items.filter(i =>
-        i.status === 'practicing' || (i.status === 'mastered' && i.nextDueAt && i.nextDueAt <= now)
-      );
+    function getDueItems(nowMs = Date.now()) {
+      return appState.items.filter(i => isItemDue(i, nowMs));
+    }
+
+    function getTrickyItems() {
+      return appState.items.filter(i => isItemTricky(i));
+    }
+
+    function getStarredItems() {
+      return appState.items.filter(i => Boolean(i.starred));
     }
 
     function getRecommendedUnit() {
@@ -4074,14 +4405,17 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       }
     }
 
-    // ==================== TODAY'S 5-PHRASE SPOTLIGHT DECK ====================
+    // ==================== TODAY'S 7-PHRASE BALANCED SPOTLIGHT DECK ====================
     function initTodayBatch() {
+      const targetSize = Math.min(7, appState.items.length);
       const todayKey = getTodayDateKey();
       if (localStorage.getItem(STORAGE.TODAY_DATE) === todayKey) {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE.TODAY_IDS) || '[]').filter(id => appState.itemsById.has(id));
-          if (saved.length >= Math.min(5, appState.items.length)) {
-            appState.todayIds = saved.slice(0, 5);
+          if (targetSize > 0 && saved.length >= targetSize) {
+            appState.todayIds = saved.slice(0, targetSize);
+            appState.todayBridgeOpen = false;
+            appState.revealedRecallIds.clear();
             return;
           }
         } catch (_) {}
@@ -4090,26 +4424,72 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     function generateTodayBatch() {
+      const targetSize = Math.min(7, appState.items.length);
+      if (targetSize === 0) {
+        appState.todayIds = [];
+        appState.todayIndex = 0;
+        appState.todayBridgeOpen = false;
+        appState.revealedRecallIds.clear();
+        return;
+      }
+
       const prevSet = new Set(appState.todayIds);
-      const unmastered = shuffleArray(appState.items.filter(i => i.status !== 'mastered' && !prevSet.has(i.id)));
-      const fallback = shuffleArray(appState.items.filter(i => !unmastered.some(u => u.id === i.id)));
+      const nowMs = Date.now();
+      let rotOffset = 0;
+      try { rotOffset = (Number(localStorage.getItem(STORAGE.CEFR_ROTATION_OFFSET) || 0) + 1) % 3; } catch (_) {}
+      const tierOrder = ['B2-C1', 'C1', 'C2'];
+      const orderedTiers = [tierOrder[rotOffset], tierOrder[(rotOffset + 1) % 3], tierOrder[(rotOffset + 2) % 3]];
+
+      const interleaveTiers = (list) => {
+        const buckets = new Map(orderedTiers.map(t => [t, shuffleArray(list.filter(i => getCefrStage(i.cefr) === t))]));
+        const out = [];
+        let added = true;
+        while (added) {
+          added = false;
+          for (const t of orderedTiers) {
+            const b = buckets.get(t);
+            if (b && b.length) { out.push(b.shift()); added = true; }
+          }
+        }
+        return out;
+      };
+
+      const dueItems = interleaveTiers(appState.items.filter(i => isItemDue(i, nowMs) && !prevSet.has(i.id)));
+      const freshUnmastered = interleaveTiers(appState.items.filter(i => !isItemDue(i, nowMs) && i.status !== 'mastered' && !prevSet.has(i.id)));
+      const restPool = interleaveTiers(appState.items.filter(i => !dueItems.some(d => d.id === i.id) && !freshUnmastered.some(u => u.id === i.id)));
+      const ranked = [...dueItems, ...freshUnmastered, ...restPool];
+
+      // Balanced 3 Everyday · 3 Workplace · 1 Syntax mix
+      const quotas = { Everyday: 3, Workplace: 3, Syntax: 1 };
+      const counts = { Everyday: 0, Workplace: 0, Syntax: 0 };
       const picks = [];
-      const seenCats = new Set();
-      for (const candidate of [...unmastered, ...fallback]) {
-        if (picks.length >= 5) break;
-        if (picks.length < 3 && seenCats.has(candidate.category)) continue;
-        seenCats.add(candidate.category);
-        picks.push(candidate);
+      const pickedIds = new Set();
+
+      for (const cand of ranked) {
+        if (picks.length >= targetSize) break;
+        const cat = quotas[cand.category] !== undefined ? cand.category : 'Everyday';
+        if (counts[cat] < quotas[cat] && !pickedIds.has(cand.id)) {
+          counts[cat] += 1;
+          pickedIds.add(cand.id);
+          picks.push(cand);
+        }
       }
-      for (const candidate of [...unmastered, ...fallback]) {
-        if (picks.length >= 5) break;
-        if (!picks.some(p => p.id === candidate.id)) picks.push(candidate);
+      for (const cand of ranked) {
+        if (picks.length >= targetSize) break;
+        if (!pickedIds.has(cand.id)) {
+          pickedIds.add(cand.id);
+          picks.push(cand);
+        }
       }
+
       appState.todayIds = picks.map(i => i.id);
       appState.todayIndex = 0;
+      appState.todayBridgeOpen = false;
+      appState.revealedRecallIds.clear();
       try {
         localStorage.setItem(STORAGE.TODAY_IDS, JSON.stringify(appState.todayIds));
         localStorage.setItem(STORAGE.TODAY_DATE, getTodayDateKey());
+        localStorage.setItem(STORAGE.CEFR_ROTATION_OFFSET, String(rotOffset));
       } catch (_) {}
     }
 
@@ -4194,6 +4574,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (topBadge) { topBadge.textContent = String(dueCount); topBadge.classList.toggle('hidden', dueCount === 0); }
       if (mobDot) { mobDot.textContent = dueCount > 9 ? '9+' : String(dueCount); mobDot.classList.toggle('hidden', dueCount === 0); }
       syncSoundButtons();
+      syncCueToggleUI();
     }
 
     function cefrPillHtml(cefr) {
@@ -4202,16 +4583,36 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       return `<span class="pill ${cls}">${escapeHtml(cefr || 'B2-C1')}</span>`;
     }
 
+    function starBtnHtml(item) {
+      if (!item) return '';
+      const starred = Boolean(item.starred);
+      return `<button type="button" data-action="toggle-star" data-id="${escapeAttr(item.id)}" class="star-btn ${starred ? 'is-starred' : ''}" aria-label="${starred ? 'Remove bookmark' : 'Save expression to bookmarks'}" aria-pressed="${starred ? 'true' : 'false'}" title="${starred ? 'Saved in ★ Bookmarks (B)' : 'Save to ★ Bookmarks (B)'}">${starred ? '★' : '☆'}</button>`;
+    }
+
     function statusPillHtml(item) {
-      const cls = item.status === 'mastered' ? 'pill-mastered' : (item.status === 'practicing' ? 'pill-practicing' : '');
-      const lbl = item.status === 'mastered' ? 'Mastered' : (item.status === 'practicing' ? 'Practicing' : 'New');
-      return `<button type="button" data-action="cycle-status" data-id="${escapeAttr(item.id)}" class="pill ${cls}" title="Tap to change mastery status">${lbl}</button>`;
+      const stage = Number.isInteger(item.srsStage) ? item.srsStage : (item.srsLevel || 0);
+      const due = isItemDue(item);
+      if (item.status === 'mastered') {
+        const sub = (item.masteryReps || 0) >= 1 ? '60d' : '21d';
+        const lbl = due ? 'Mastered · Due' : 'Mastered';
+        const cls = due ? 'pill-practicing' : 'pill-mastered';
+        return `<button type="button" data-action="cycle-status" data-id="${escapeAttr(item.id)}" class="pill ${cls}" title="Mastered (Stage 5/5 · ${due ? 'Review due now' : `resurfaces every ${sub}`}) — tap to override">${lbl}</button>`;
+      }
+      if (item.status === 'practicing') {
+        const gated = stage === 4 && (item.productionHits || 0) === 0;
+        const lbl = gated ? 'Practicing · S4 · Gate' : (stage >= 1 ? `Practicing · S${stage}` : 'Practicing');
+        const tip = gated
+          ? 'Stage 4/5 (7d) · Pass 1 active-production drill to unlock Mastered'
+          : `Practicing (Stage ${stage || 1}/5 · ${formatRelativeDue(item)}) — tap to override`;
+        return `<button type="button" data-action="cycle-status" data-id="${escapeAttr(item.id)}" class="pill pill-practicing" title="${escapeAttr(tip)}">${lbl}</button>`;
+      }
+      return `<button type="button" data-action="cycle-status" data-id="${escapeAttr(item.id)}" class="pill" title="New (Stage 0/5) — tap to change status">New</button>`;
     }
 
     function strengthDotsHtml(item) {
-      const lvl = Math.min(5, Math.max(0, Number(item.srsLevel) || 0));
+      const lvl = Math.min(5, Math.max(0, Number(item.srsStage ?? item.srsLevel) || 0));
       const dots = Array.from({ length: 5 }, (_, i) => `<span class="strength-dot ${i < lvl ? 'filled' : ''}"></span>`).join('');
-      return `<span class="strength-dots" title="Memory strength: level ${lvl} of 5" aria-label="Memory strength ${lvl} of 5">${dots}</span>`;
+      return `<span class="strength-dots" title="SRS Stage ${lvl} of 5" aria-label="SRS Stage ${lvl} of 5">${dots}</span>`;
     }
 
     function eqIndicatorHtml(isSpeaking) {
@@ -4245,6 +4646,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const upgUsKey = `${item.id}-upg-US`;
       const upgUkKey = `${item.id}-upg-UK`;
       const showPolish = appState.cueMode !== 'en' && item.polish && item.polish !== '—';
+      const due = isItemDue(item);
+      const tricky = isItemTricky(item);
 
       let detailsHtml = '';
       if (isOpen) {
@@ -4288,6 +4691,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
               ${cefrPillHtml(item.cefr)}
               <span class="pill">${escapeHtml(item.category)}</span>
               ${item.register && item.register.toLowerCase() !== item.category.toLowerCase() ? `<span class="pill">${escapeHtml(item.register)}</span>` : ''}
+              ${due ? `<span class="pill pill-practicing" title="Scheduled SRS review is due now">⏰ Due</span>` : ''}
+              ${tricky ? `<span class="pill pill-tricky" title="Tricky spot — missed in Practice">⚡ Tricky</span>` : ''}
               ${strengthDotsHtml(item)}
               ${item.ipa ? `<span class="mono" style="font-size:0.75rem;color:var(--muted);">${escapeHtml(item.ipa)}</span>` : ''}
             </div>
@@ -4324,8 +4729,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
               <div class="item-phrase">${escapeHtml(item.phrase)}</div>
               <div class="item-sub">“${escapeHtml(item.upgraded)}”</div>
             </button>
-            <div style="display:flex;align-items:center;gap:0.45rem;flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:0.42rem;flex-shrink:0;">
+              ${tricky ? `<span class="pill pill-tricky" title="Tricky spot">⚡</span>` : ''}
               ${cefrPillHtml(item.cefr)}
+              ${starBtnHtml(item)}
               ${statusPillHtml(item)}
               <button type="button" data-action="toggle-item" data-id="${escapeAttr(item.id)}" style="color:var(--faint);padding:0.25rem;transform:${isOpen ? 'rotate(180deg)' : 'none'};transition:transform 0.15s ease;" aria-label="Expand details">${SVG.chevronDown}</button>
             </div>
@@ -4386,12 +4793,119 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           const idx = ((appState.todayIndex % spotCards.length) + spotCards.length) % spotCards.length;
           const cur = spotCards[idx];
           const secPl = getSecondaryPolishCue(cur);
+          const isRecallMode = appState.spotlightMode === 'recall';
+          const isRevealed = !isRecallMode || appState.revealedRecallIds.has(cur.id);
+          const headTitle = appState.todayBridgeOpen
+            ? `${spotCards.length}/${spotCards.length} Reviewed · Ready to Practice`
+            : (isRevealed ? cur.phrase : `Recall Prompt: “${getShortEnglishCue(cur)}”`);
+
+          let spotlightBodyHtml = '';
+          if (appState.spotlightOpen) {
+            if (appState.todayBridgeOpen) {
+              spotlightBodyHtml = `
+                <div style="margin-top:0.9rem;padding-top:0.95rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:0.8rem;">
+                  <div class="contrast-native" style="text-align:center;padding:1.15rem;">
+                    <span class="label-caps" style="color:var(--primary);">Daily Spotlight Complete</span>
+                    <div class="serif" style="font-size:1.35rem;font-weight:500;margin-top:0.2rem;">All ${spotCards.length} expressions reviewed — lock them into active memory!</div>
+                    <p style="font-size:0.84rem;color:var(--muted);margin-top:0.3rem;">Jump straight into a short adaptive drill on Today's ${spotCards.length} phrases to advance their SRS stages.</p>
+                    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;margin-top:0.85rem;">
+                      <button type="button" data-action="start-spotlight-drill" class="btn btn-primary">Practice Today's ${spotCards.length} →</button>
+                      <button type="button" data-action="spotlight-review-first" class="btn btn-sm">Review Card 1</button>
+                      <button type="button" data-action="shuffle-spotlight" class="btn btn-ghost btn-sm">New ${spotCards.length}-Phrase Mix</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            } else {
+              const modeTabsHtml = `
+                <div class="seg-tabs" role="tablist" aria-label="Spotlight study mode">
+                  <button type="button" data-action="set-spotlight-mode" data-mode="study" class="seg-tab ${!isRecallMode ? 'active' : ''}">Study</button>
+                  <button type="button" data-action="set-spotlight-mode" data-mode="recall" class="seg-tab ${isRecallMode ? 'active' : ''}">Recall</button>
+                </div>
+              `;
+              if (!isRevealed) {
+                spotlightBodyHtml = `
+                  <div style="margin-top:0.9rem;padding-top:0.9rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+                      <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                        ${modeTabsHtml}
+                        ${cefrPillHtml(cur.cefr)}
+                        <span class="pill">${escapeHtml(cur.category)}</span>
+                        ${cur.register && cur.register.toLowerCase() !== cur.category.toLowerCase() ? `<span class="pill">${escapeHtml(cur.register)}</span>` : ''}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:0.35rem;">
+                        ${starBtnHtml(cur)}
+                        ${statusPillHtml(cur)}
+                      </div>
+                    </div>
+                    <div class="contrast-flat">
+                      <span class="label-caps">Think First — How would a native speaker upgrade this?</span>
+                      <p class="serif" style="font-size:1.18rem;color:var(--ink);margin-top:0.2rem;">“${escapeHtml(cur.flat)}”</p>
+                      ${secPl ? `<p style="font-size:0.8rem;color:var(--muted);margin-top:0.35rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
+                    </div>
+                    <button type="button" data-action="reveal-spotlight-recall" data-id="${escapeAttr(cur.id)}" class="btn btn-primary btn-full">Reveal Native Expression (Space)</button>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                      <button type="button" data-action="step-spotlight" data-delta="-1" class="btn btn-sm">← Prev</button>
+                      <button type="button" data-action="shuffle-spotlight" class="btn btn-ghost btn-sm">New ${spotCards.length}-Phrase Mix</button>
+                      <button type="button" data-action="step-spotlight" data-delta="1" class="btn btn-sm">${idx === spotCards.length - 1 ? 'Finish →' : 'Next →'}</button>
+                    </div>
+                  </div>
+                `;
+              } else {
+                spotlightBodyHtml = `
+                  <div style="margin-top:0.9rem;padding-top:0.9rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+                      <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                        ${modeTabsHtml}
+                        ${cefrPillHtml(cur.cefr)}
+                        <span class="pill">${escapeHtml(cur.category)}</span>
+                        ${cur.ipa ? `<span class="mono" style="font-size:0.75rem;color:var(--muted);">${escapeHtml(cur.ipa)}</span>` : ''}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:0.35rem;">
+                        ${audioChipHtml({ text: cur.speechText, accent: 'US', key: `spot-${cur.id}-US`, label: 'US' })}
+                        ${audioChipHtml({ text: cur.speechText, accent: 'UK', key: `spot-${cur.id}-UK`, label: 'UK' })}
+                        ${starBtnHtml(cur)}
+                        ${statusPillHtml(cur)}
+                      </div>
+                    </div>
+                    <div>
+                      <div class="serif" style="font-size:1.45rem;font-weight:500;">${escapeHtml(cur.phrase)}</div>
+                      <div class="contrast-native" style="margin-top:0.55rem;">
+                        <span class="label-caps" style="color:var(--primary);">Natural Native</span>
+                        <p style="font-weight:600;">“${highlightPhraseInText(cur.upgraded, cur.phrase)}”</p>
+                      </div>
+                      <div class="contrast-flat" style="margin-top:0.45rem;">
+                        <span class="label-caps">Instead of (Textbook)</span>
+                        <p>“${escapeHtml(cur.flat)}”</p>
+                      </div>
+                      ${secPl ? `<p style="font-size:0.79rem;color:var(--muted);margin-top:0.45rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
+                    </div>
+                    ${isRecallMode ? `
+                      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;padding:0.55rem 0.75rem;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--border);">
+                        <span style="font-size:0.78rem;font-weight:600;color:var(--muted);">Did you recall the idiom before revealing?</span>
+                        <div style="display:flex;gap:0.4rem;">
+                          <button type="button" data-action="grade-spotlight-recall" data-id="${escapeAttr(cur.id)}" data-known="0" class="btn btn-sm" style="color:var(--warn);">⚡ Still Tricky</button>
+                          <button type="button" data-action="grade-spotlight-recall" data-id="${escapeAttr(cur.id)}" data-known="1" class="btn btn-sm btn-success">✓ Got It</button>
+                        </div>
+                      </div>
+                    ` : ''}
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                      <button type="button" data-action="step-spotlight" data-delta="-1" class="btn btn-sm">← Prev</button>
+                      <button type="button" data-action="shuffle-spotlight" class="btn btn-ghost btn-sm">New ${spotCards.length}-Phrase Mix</button>
+                      <button type="button" data-action="step-spotlight" data-delta="1" class="btn btn-sm">${idx === spotCards.length - 1 ? 'Finish →' : 'Next →'}</button>
+                    </div>
+                  </div>
+                `;
+              }
+            }
+          }
+
           spotlightSlot.innerHTML = `
             <div class="spotlight-box">
               <div class="spotlight-head">
                 <button type="button" data-action="toggle-spotlight" style="display:flex;align-items:center;gap:0.55rem;text-align:left;flex:1;min-width:0;">
                   <span class="pill pill-cefr">Daily Spotlight</span>
-                  <span style="font-size:0.86rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cur.phrase)}</span>
+                  <span style="font-size:0.86rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(headTitle)}</span>
                   <span style="font-size:0.76rem;color:var(--muted);flex-shrink:0;">(${idx + 1}/${spotCards.length})</span>
                 </button>
                 <div style="display:flex;align-items:center;gap:0.35rem;flex-shrink:0;">
@@ -4399,39 +4913,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
                   <button type="button" data-action="toggle-spotlight" class="icon-btn" style="width:32px;height:32px;transform:${appState.spotlightOpen ? 'rotate(180deg)' : 'none'};" aria-label="Toggle Daily Spotlight">${SVG.chevronDown}</button>
                 </div>
               </div>
-              ${appState.spotlightOpen ? `
-                <div style="margin-top:0.9rem;padding-top:0.9rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:0.75rem;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
-                    <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                      ${cefrPillHtml(cur.cefr)}
-                      <span class="pill">${escapeHtml(cur.category)}</span>
-                      ${cur.ipa ? `<span class="mono" style="font-size:0.75rem;color:var(--muted);">${escapeHtml(cur.ipa)}</span>` : ''}
-                    </div>
-                    <div style="display:flex;align-items:center;gap:0.35rem;">
-                      ${audioChipHtml({ text: cur.speechText, accent: 'US', key: `spot-${cur.id}-US`, label: 'US' })}
-                      ${audioChipHtml({ text: cur.speechText, accent: 'UK', key: `spot-${cur.id}-UK`, label: 'UK' })}
-                      ${statusPillHtml(cur)}
-                    </div>
-                  </div>
-                  <div>
-                    <div class="serif" style="font-size:1.45rem;font-weight:500;">${escapeHtml(cur.phrase)}</div>
-                    <div class="contrast-native" style="margin-top:0.55rem;">
-                      <span class="label-caps" style="color:var(--primary);">Natural Native</span>
-                      <p style="font-weight:600;">“${highlightPhraseInText(cur.upgraded, cur.phrase)}”</p>
-                    </div>
-                    <div class="contrast-flat" style="margin-top:0.45rem;">
-                      <span class="label-caps">Instead of (Textbook)</span>
-                      <p>“${escapeHtml(cur.flat)}”</p>
-                    </div>
-                    ${secPl ? `<p style="font-size:0.79rem;color:var(--muted);margin-top:0.45rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
-                  </div>
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                    <button type="button" data-action="step-spotlight" data-delta="-1" class="btn btn-sm">← Prev</button>
-                    <button type="button" data-action="shuffle-spotlight" class="btn btn-ghost btn-sm">New 5-Phrase Mix</button>
-                    <button type="button" data-action="step-spotlight" data-delta="1" class="btn btn-sm">Next →</button>
-                  </div>
-                </div>
-              ` : ''}
+              ${spotlightBodyHtml}
             </div>
           `;
         } else {
@@ -4628,19 +5110,24 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!heroSlot) return;
 
       const due = getDueItems();
+      const trickyCount = getTrickyItems().length;
+      const starredCount = getStarredItems().length;
+      const gatedCount = appState.items.filter(i => i.srsStage === 4 && (i.productionHits || 0) === 0).length;
       const masteredCount = appState.items.filter(i => i.status === 'mastered').length;
       const headline = due.length > 0
         ? `${due.length} expression${due.length === 1 ? '' : 's'} ready for spaced review`
-        : 'All caught up — run a quick mixed session';
+        : (gatedCount > 0
+          ? `${gatedCount} Stage-4 expression${gatedCount === 1 ? '' : 's'} ready to unlock Mastered ★`
+          : 'All caught up — run a quick mixed production session');
       const sub = due.length > 0
-        ? '5-level Leitner review mixing textbook upgrades, context cloze, dialogues, and audio recall.'
-        : `You've mastered ${masteredCount} of ${appState.items.length} expressions. Keep your ear and register sharp.`;
+        ? '6-stage SRS (4h → 1d → 3d → 7d → 21d/60d) mixing full-chunk recall, voice shadowing, dialogues, and sentence building.'
+        : `You've mastered ${masteredCount} of ${appState.items.length} expressions. Active-production drills (★) unlock Stage 5 Mastered.`;
 
       heroSlot.innerHTML = `
         <div class="review-hero">
           <div class="review-hero-top">
             <div>
-              <span class="label-caps" style="color:var(--primary);">5-Level Spaced Repetition</span>
+              <span class="label-caps" style="color:var(--primary);">6-Stage Adaptive Spaced Repetition</span>
               <h2 class="serif" style="font-size:1.45rem;font-weight:500;line-height:1.2;">${escapeHtml(headline)}</h2>
               <p style="font-size:0.86rem;color:var(--muted);margin-top:0.3rem;">${escapeHtml(sub)}</p>
             </div>
@@ -4684,6 +5171,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const activeUnit = getUnitById(appState.activeUnitId);
       const scopeUnitBtn = document.getElementById('chip-scope-unit');
       if (scopeUnitBtn && activeUnit) scopeUnitBtn.textContent = `Active Unit (U${activeUnit.unitNumber || 1})`;
+      const scopeDueBtn = document.getElementById('chip-scope-due');
+      if (scopeDueBtn) scopeDueBtn.textContent = `⏰ Due Review (${due.length})`;
+      const scopeTodayBtn = document.getElementById('chip-scope-today');
+      if (scopeTodayBtn) scopeTodayBtn.textContent = `Today's Spotlight (${appState.todayIds.length})`;
+      const scopeTrickyBtn = document.getElementById('chip-scope-tricky');
+      if (scopeTrickyBtn) scopeTrickyBtn.textContent = `⚡ Tricky (${trickyCount})`;
+      const scopeStarredBtn = document.getElementById('chip-scope-starred');
+      if (scopeStarredBtn) scopeStarredBtn.textContent = `★ Saved (${starredCount})`;
 
       document.querySelectorAll('[data-action="set-review-scope"]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.scope === appState.reviewScope);
@@ -4764,7 +5259,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
     function renderLibraryView() {
       const subEl = document.getElementById('lib-page-sub');
-      if (subEl) subEl.textContent = `Search all ${appState.items.length} curated B2–C2 expressions with US & UK audio and textbook-to-native contrast.`;
+      if (subEl) subEl.textContent = `Search all ${appState.items.length} curated B2–C2 expressions with US & UK audio, SRS stage tracking, and ★ bookmarks.`;
+
+      const searchInp = document.getElementById('library-search-input');
+      if (searchInp) {
+        searchInp.placeholder = appState.cueMode === 'en'
+          ? 'Search expressions, examples, or nuances… (/)'
+          : 'Search expressions, examples, nuances, or Polish… (/)';
+      }
 
       document.querySelectorAll('[data-action="set-lib-filter"]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.filter === appState.lib.filter);
@@ -4775,9 +5277,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const q = rawQuery.trim().toLowerCase();
       const f = appState.lib.filter;
       const pk = appState.lib.pack;
+      const nowMs = Date.now();
 
       const filtered = appState.items.filter(item => {
         if (pk !== 'All' && (item.packId || 'custom') !== pk) return false;
+        if (f === 'due' && !isItemDue(item, nowMs)) return false;
+        if (f === 'starred' && !item.starred) return false;
+        if (f === 'tricky' && !isItemTricky(item)) return false;
         if (['B2-C1', 'C1', 'C2'].includes(f) && getCefrStage(item.cefr) !== f) return false;
         if (f.startsWith('cat:') && item.category !== f.slice(4)) return false;
         if (f.startsWith('reg:') && String(item.register || '').toLowerCase() !== f.slice(4).toLowerCase()) return false;
@@ -5065,31 +5571,95 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     }
 
     const IRREGULAR_PHRASE_FORMS = {
-      get: ['got', 'gotten', 'gives', 'gave'],
-      have: ['has', 'had'],
-      take: ['took', 'taken'],
-      go: ['went', 'gone'],
-      come: ['came'],
-      keep: ['kept'],
-      sleep: ['slept'],
-      run: ['ran'],
-      hold: ['held'],
-      leave: ['left'],
-      find: ['found'],
-      see: ['saw', 'seen'],
-      do: ['did', 'done', 'does'],
-      fall: ['fell', 'fallen'],
-      bite: ['bit', 'bitten'],
-      throw: ['threw', 'thrown'],
+      be: ['am', 'is', 'are', 'was', 'were', 'been', 'being'],
+      have: ['has', 'had', 'having'],
+      do: ['does', 'did', 'done', 'doing'],
+      get: ['gets', 'got', 'gotten', 'getting', 'give', 'gives', 'gave', 'given'],
+      give: ['gives', 'gave', 'given', 'giving'],
+      take: ['takes', 'took', 'taken', 'taking'],
+      make: ['makes', 'made', 'making'],
+      go: ['goes', 'went', 'gone', 'going'],
+      come: ['comes', 'came', 'coming'],
+      keep: ['keeps', 'kept', 'keeping'],
+      gatekeep: ['gatekeeps', 'gatekept', 'gatekeeping'],
+      sleep: ['sleeps', 'slept', 'sleeping'],
+      cut: ['cuts', 'cutting'],
+      put: ['puts', 'putting'],
+      hit: ['hits', 'hitting'],
+      set: ['sets', 'setting'],
+      let: ['lets', 'letting'],
+      read: ['reads', 'reading'],
+      run: ['runs', 'ran', 'running'],
+      hold: ['holds', 'held', 'holding'],
+      leave: ['leaves', 'left', 'leaving'],
+      find: ['finds', 'found', 'finding'],
+      see: ['sees', 'saw', 'seen', 'seeing'],
+      fall: ['falls', 'fell', 'fallen', 'falling'],
+      bite: ['bites', 'bit', 'bitten', 'biting'],
+      throw: ['throws', 'threw', 'thrown', 'throwing'],
+      bring: ['brings', 'brought', 'bringing'],
+      catch: ['catches', 'caught', 'catching'],
+      draw: ['draws', 'drew', 'drawn', 'drawing'],
+      know: ['knows', 'knew', 'known', 'knowing'],
+      think: ['thinks', 'thought', 'thinking'],
+      speak: ['speaks', 'spoke', 'spoken', 'speaking'],
+      stand: ['stands', 'stood', 'standing'],
+      stick: ['sticks', 'stuck', 'sticking'],
+      strike: ['strikes', 'struck', 'striking'],
+      write: ['writes', 'wrote', 'written', 'writing'],
+      lose: ['loses', 'lost', 'losing'],
+      pay: ['pays', 'paid', 'paying'],
+      send: ['sends', 'sent', 'sending'],
+      sit: ['sits', 'sat', 'sitting'],
+      wear: ['wears', 'wore', 'worn', 'wearing'],
       in: ['into']
     };
 
     const FLEX_PHRASE_STOPWORDS = new Set([
       'be', 'am', 'is', 'are', 'was', 'were', 'been', 'being',
       'your', 'my', 'his', 'her', 'their', 'our', 'one', 'ones',
-      'someone', 'something', 'it', "it's", 'its', "i'm", "you're",
+      'someone', 'something', 'it', 'its', 'this', 'that', 'let', 'lets', 'us',
       'a', 'an', 'the'
     ]);
+
+    const PHRASE_PARTICLE_WORDS = new Set([
+      'down', 'in', 'out', 'up', 'on', 'off', 'for', 'with', 'over',
+      'through', 'around', 'about', 'back', 'away', 'into', 'onto', 'by', 'to', 'at', 'from', 'of'
+    ]);
+
+    function expandPhraseContractions(str) {
+      return normalizeForCompare(str)
+        .replace(/-/g, ' ')
+        .replace(/\bi'm\b/g, 'i am')
+        .replace(/\byou're\b/g, 'you are')
+        .replace(/\bwe're\b/g, 'we are')
+        .replace(/\bthey're\b/g, 'they are')
+        .replace(/\bhe's\b/g, 'he is')
+        .replace(/\bshe's\b/g, 'she is')
+        .replace(/\bit's\b/g, 'it is')
+        .replace(/\bthat's\b/g, 'that is')
+        .replace(/\bwhat's\b/g, 'what is')
+        .replace(/\bthere's\b/g, 'there is')
+        .replace(/\bwho's\b/g, 'who is')
+        .replace(/\blet's\b/g, 'let us')
+        .replace(/\bi've\b/g, 'i have')
+        .replace(/\byou've\b/g, 'you have')
+        .replace(/\bwe've\b/g, 'we have')
+        .replace(/\bthey've\b/g, 'they have')
+        .replace(/\bdon't\b/g, 'do not')
+        .replace(/\bdoesn't\b/g, 'does not')
+        .replace(/\bdidn't\b/g, 'did not')
+        .replace(/\bisn't\b/g, 'is not')
+        .replace(/\baren't\b/g, 'are not')
+        .replace(/\bwasn't\b/g, 'was not')
+        .replace(/\bweren't\b/g, 'were not')
+        .replace(/\bcan't\b/g, 'can not')
+        .replace(/\bwon't\b/g, 'will not')
+        .replace(/\bgonna\b/g, 'going to')
+        .replace(/'/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     function extractPhraseMatchVariants(item) {
       const raw = String(item?.phrase || '').trim();
@@ -5097,13 +5667,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       const quoted = Array.from(raw.matchAll(/["“]([^"”]+)["”]/g), m => m[1]).filter(Boolean);
       const seeds = quoted.length > 0 ? quoted : [raw];
       const out = [];
-      for (const m of raw.matchAll(/\(([a-z0-9']{2,8})\)/gi)) {
+      // Only treat explicit ALL-CAPS parentheticals (e.g. (FYI), (ROI)) as standalone acronym variants
+      for (const m of raw.matchAll(/\(([A-Z]{2,6})\)/g)) {
         const acr = normalizeForCompare(m[1]);
-        if (acr && !['to', 'on', 'at', 'in', 'of', 'or'].includes(acr) && !out.includes(acr)) {
-          out.push(acr);
-        }
+        if (acr && !out.includes(acr)) out.push(acr);
       }
       for (const seed of seeds) {
+        // Strip bracket slots and optional parenthetical prepositions BEFORE splitting on '/'
         const cleaned = seed.replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ');
         for (const part of cleaned.split('/')) {
           const p = part.replace(/\.\.\.+/g, ' ').trim().replace(/^to\s+/i, '').trim();
@@ -5136,36 +5706,596 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       return base;
     }
 
-    function phraseWordMatches(targetWord, textWordsSet, normText) {
-      if (textWordsSet.has(targetWord)) return true;
-      if (targetWord.length >= 4 && normText.includes(targetWord)) return true;
-      if (targetWord.length === 3 && Array.from(textWordsSet).some(tw => tw.startsWith(targetWord))) return true;
-      if (targetWord.length >= 4 && targetWord.endsWith('e') && Array.from(textWordsSet).some(tw => tw.startsWith(targetWord.slice(0, -1)))) return true;
-      if (targetWord.length >= 5 && targetWord.endsWith('ed') && (textWordsSet.has(targetWord.slice(0, -2)) || textWordsSet.has(targetWord.slice(0, -1)))) return true;
-      if (targetWord.length >= 6 && targetWord.endsWith('ing') && (textWordsSet.has(targetWord.slice(0, -3)) || textWordsSet.has(targetWord.slice(0, -3) + 'e'))) return true;
-      const alts = IRREGULAR_PHRASE_FORMS[targetWord] || [];
-      return alts.some(alt => textWordsSet.has(alt));
+    function getWordInflectionSet(word) {
+      const w = String(word || '').toLowerCase().trim();
+      const forms = new Set([w, ...(IRREGULAR_PHRASE_FORMS[w] || [])]);
+      if (w.length >= 3) {
+        forms.add(w + 's');
+        forms.add(w + 'es');
+        forms.add(w + 'ed');
+        forms.add(w + 'ing');
+        if (w.endsWith('e')) {
+          const stem = w.slice(0, -1);
+          forms.add(w + 'd');
+          if (stem.length >= 2) forms.add(stem + 'ing');
+        }
+        if (w.endsWith('y') && w.length >= 4) {
+          const yStem = w.slice(0, -1);
+          forms.add(yStem + 'ies');
+          forms.add(yStem + 'ied');
+        }
+        if (/[aeiou][bcdfghjklmnpqrstvwxz]$/.test(w)) {
+          const last = w[w.length - 1];
+          forms.add(w + last + 'ed');
+          forms.add(w + last + 'ing');
+        }
+        if (w.endsWith('ing') && w.length >= 5) {
+          const base = w.slice(0, -3);
+          forms.add(base);
+          forms.add(base + 'e');
+        }
+        if (w.endsWith('ed') && w.length >= 4) {
+          forms.add(w.slice(0, -2));
+          forms.add(w.slice(0, -1));
+        }
+        if (w.endsWith('s') && !w.endsWith('ss') && w.length >= 4) {
+          forms.add(w.slice(0, -1));
+        }
+      }
+      return forms;
+    }
+
+    function phraseWordMatches(targetWord, textWordsSet) {
+      for (const form of getWordInflectionSet(targetWord)) {
+        if (textWordsSet.has(form)) return true;
+      }
+      return false;
     }
 
     function matchesTargetExpression(text, item) {
-      const normText = normalizeForCompare(String(text || '').replace(/-/g, ' '));
-      if (!normText || !item) return false;
-      const variants = extractPhraseMatchVariants(item).map(v => v.replace(/-/g, ' ').replace(/\s+/g, ' ').trim());
-      if (!variants.length) return normText.length >= 12;
-      const textWordsSet = new Set(normText.split(' ').filter(Boolean));
-      return variants.some(v => {
-        if (v.length >= 2 && normText.includes(v)) return true;
-        const vWords = v.split(' ').filter(w => w.length >= 2);
+      const expandedText = expandPhraseContractions(text);
+      if (!expandedText || !item) return false;
+      const variants = extractPhraseMatchVariants(item);
+      if (!variants.length) return expandedText.length >= 12;
+
+      const textTokens = expandedText.split(' ').filter(Boolean);
+      const textWordsSet = new Set(textTokens);
+      if (textWordsSet.has('its')) {
+        textWordsSet.add('it');
+        textWordsSet.add('is');
+      }
+
+      return variants.some(rawV => {
+        const expV = expandPhraseContractions(rawV);
+        if (!expV) return false;
+        // Filter out 1-char slot placeholders like X / Y / a
+        const vWords = expV.split(' ').filter(w => w.length >= 2);
+        if (!vWords.length) return false;
+
+        // Exact contiguous whole-token phrase check (never raw substring inside another word)
+        const paddedText = ` ${textTokens.join(' ')} `;
+        if (vWords.length >= 2 && paddedText.includes(` ${vWords.join(' ')} `)) return true;
+
         const core = vWords.filter(w => !FLEX_PHRASE_STOPWORDS.has(w));
-        const activeWords = core.length > 0 ? core : vWords;
-        if (!activeWords.length) return false;
-        const hits = activeWords.filter(w => phraseWordMatches(w, textWordsSet, normText)).length;
-        return hits >= Math.max(1, Math.ceil(activeWords.length * 0.7));
+        // If stripping stopwords leaves only a generic particle (e.g. "be down" -> ["down"]),
+        // require the verb + particle tokens together in order rather than matching bare particles.
+        if (core.length === 0 || (core.length === 1 && PHRASE_PARTICLE_WORDS.has(core[0]))) {
+          const reqWords = vWords.filter(w => !['a', 'an', 'the'].includes(w));
+          if (!reqWords.length) return false;
+          let searchFrom = 0;
+          for (const rw of reqWords) {
+            const rwForms = getWordInflectionSet(rw);
+            const foundIdx = textTokens.findIndex((tok, tIdx) => tIdx >= searchFrom && rwForms.has(tok));
+            if (foundIdx < 0) return false;
+            if (searchFrom > 0 && foundIdx - searchFrom > 3) return false;
+            searchFrom = foundIdx + 1;
+          }
+          return true;
+        }
+
+        const hits = core.filter(w => phraseWordMatches(w, textWordsSet)).length;
+        const threshold = core.length <= 2 ? core.length : Math.ceil(core.length * 0.75);
+        return hits >= threshold;
       });
     }
 
     function checkSandboxDraftContainsPhrase(draft, item) {
       return matchesTargetExpression(draft, item);
+    }
+
+    // ---- Phrase Span Extraction & Canonical Forms for Full-Chunk Recall ----
+    const RECALL_VERB_INFLECTIONS = {
+      be: "(?:be|am|is|are|was|were|been|being|(?:i|you|we|they|he|she|it|that|there|what|who)['’](?:m|re|s))",
+      have: "(?:have|has|had|having|(?:i|you|we|they|he|she|it)['’](?:ve|d))",
+      take: '(?:take|takes|took|taken|taking)',
+      make: '(?:make|makes|made|making)',
+      get: '(?:get|gets|got|gotten|getting)',
+      give: '(?:give|gives|gave|given|giving)',
+      go: '(?:go|goes|went|gone|going)',
+      come: '(?:come|comes|came|coming)',
+      draw: '(?:draw|draws|drew|drawn|drawing)',
+      keep: '(?:keep|keeps|kept|keeping)',
+      gatekeep: '(?:gatekeep|gatekeeps|gatekept|gatekeeping)',
+      sleep: '(?:sleep|sleeps|slept|sleeping)',
+      put: '(?:put|puts|putting)',
+      cut: '(?:cut|cuts|cutting)',
+      hit: '(?:hit|hits|hitting)',
+      run: '(?:run|runs|ran|running)',
+      hold: '(?:hold|holds|held|holding)',
+      let: '(?:let|lets|letting)',
+      set: '(?:set|sets|setting)',
+      read: '(?:read|reads|reading)',
+      fall: '(?:fall|falls|fell|fallen|falling)',
+      bite: '(?:bite|bites|bit|bitten|biting)',
+      find: '(?:find|finds|found|finding)',
+      know: '(?:know|knows|knew|known|knowing)',
+      throw: '(?:throw|throws|threw|thrown|throwing)',
+      bring: '(?:bring|brings|brought|bringing)',
+      catch: '(?:catch|catches|caught|catching)',
+      pull: '(?:pull|pulls|pulled|pulling)',
+      push: '(?:push|pushes|pushed|pushing)',
+      leave: '(?:leave|leaves|left|leaving)',
+      lose: '(?:lose|loses|lost|losing)',
+      pay: '(?:pay|pays|paid|paying)',
+      see: '(?:see|sees|saw|seen|seeing)',
+      send: '(?:send|sends|sent|sending)',
+      shake: '(?:shake|shakes|shook|shaken|shaking)',
+      sit: '(?:sit|sits|sat|sitting)',
+      speak: '(?:speak|speaks|spoke|spoken|speaking)',
+      stand: '(?:stand|stands|stood|standing)',
+      stick: '(?:stick|sticks|stuck|sticking)',
+      strike: '(?:strike|strikes|struck|striking)',
+      think: '(?:think|thinks|thought|thinking)',
+      wear: '(?:wear|wears|wore|worn|wearing)',
+      write: '(?:write|writes|wrote|written|writing)'
+    };
+
+    function escapeRegexChars(s) {
+      return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function buildRecallTokenPattern(tok, isFirstWord) {
+      const lower = tok.toLowerCase().replace(/’/g, "'");
+      if (lower === "one's" || lower === 'ones') {
+        return "(?:one['’]s|my|your|his|her|its|our|their|[A-Za-z]+['’]s)";
+      }
+      if (RECALL_VERB_INFLECTIONS[lower]) return RECALL_VERB_INFLECTIONS[lower];
+      if (isFirstWord && /^[a-z]{3,}$/.test(lower)) {
+        const stem = lower.replace(/e$/, '');
+        return `(?:${escapeRegexChars(lower)}|${escapeRegexChars(lower)}s|${escapeRegexChars(stem)}ed|${escapeRegexChars(stem)}ing|${escapeRegexChars(lower)}d)`;
+      }
+      return escapeRegexChars(tok).replace(/'/g, "['’]");
+    }
+
+    function getCanonicalPhraseForms(item) {
+      const raw = String(item?.phrase || '').trim();
+      if (!raw) return [];
+      const forms = new Set();
+      const quoted = raw.match(/\([^)]*?["“]([^"”]+)["”]/);
+      const primary = (quoted && quoted[1]) ? quoted[1] : raw;
+
+      // Strip parenthetical prepositions/notes BEFORE splitting on '/' (fixes "to be down (for / to)")
+      const strippedAllParens = primary.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+      const slashParts = strippedAllParens.split(/\s*\/\s*(?![^\[]*\])/).map(s => s.trim()).filter(Boolean);
+
+      for (const part of slashParts) {
+        const cleanPart = part.replace(/\.\.\.+$/g, '').replace(/\s+/g, ' ').trim();
+        if (!cleanPart) continue;
+
+        const withoutSlots = cleanPart
+          .replace(/\[[^\]]+\]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const candidates = [withoutSlots];
+        if (/\[(?:someone(?:'s|\/something)?|doing something|something|subject)\]/i.test(cleanPart)) {
+          const withSlotWord = cleanPart
+            .replace(/\[someone's\]/gi, 'my')
+            .replace(/\[someone(?:\/something)?\]/gi, 'someone')
+            .replace(/\[doing something\]/gi, 'doing something')
+            .replace(/\[something\]/gi, 'something')
+            .replace(/\[subject\]/gi, 'we')
+            .replace(/\[[^\]]+\]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (withSlotWord && withSlotWord !== withoutSlots) candidates.push(withSlotWord);
+        }
+
+        candidates.forEach(cand => {
+          if (!cand) return;
+          forms.add(cand);
+          const noTo = cand.replace(/^to\s+/i, '').trim();
+          if (noTo) {
+            forms.add(noTo);
+            if (/^be\s+/i.test(noTo)) {
+              forms.add(noTo.replace(/^be\s+/i, "i'm "));
+            }
+          }
+          const noLeadArticle = noTo.replace(/^(?:a|an)\s+/i, '').trim();
+          if (noLeadArticle && noLeadArticle.split(/\s+/).length >= 2) forms.add(noLeadArticle);
+        });
+      }
+      return Array.from(forms);
+    }
+
+    function extractPhraseSpanInSentence(sentence, rawPhrase) {
+      const sent = String(sentence || '');
+      if (!sent) return null;
+      let p = String(rawPhrase || '').trim();
+      const quoted = p.match(/\([^)]*?["“]([^"”]+)["”]/);
+      if (quoted && quoted[1]) p = quoted[1];
+      p = p
+        .replace(/\([^)]*\)/g, ' ')
+        .split(/\s*\/\s*(?![^\[]*\])/)[0]
+        .replace(/^to\s+/i, '')
+        .replace(/\.\.\.+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!p) return null;
+
+      const parts = p.split(/(\[[^\]]+\])/).map(s => s.trim()).filter(Boolean);
+      // Strip open-ended leading/trailing [slots] so object/subject noun phrases stay visible in context
+      while (parts.length && /^\[[^\]]+\]$/.test(parts[0])) parts.shift();
+      while (parts.length && /^\[[^\]]+\]$/.test(parts[parts.length - 1])) parts.pop();
+      if (!parts.length) return null;
+
+      const advGap = '(?:(?:really|totally|definitely|always|honestly|still|just|already|completely)\\s+)?';
+      let regexStr = '';
+      let wordIdx = 0;
+      for (const part of parts) {
+        if (/^\[[^\]]+\]$/.test(part)) {
+          regexStr += (regexStr ? '\\s+' : '') + "(?:[A-Za-z0-9'’-]+(?:\\s+[A-Za-z0-9'’-]+){0,2})";
+        } else {
+          const words = part.split(/\s+/).filter(Boolean);
+          for (const w of words) {
+            if (w === 'X' || w === 'Y') return null;
+            const sep = regexStr
+              ? (wordIdx === 1 ? `(?:\\s+${advGap}|\\s*[—–,-]\\s*)` : '(?:\\s+|\\s*[—–,-]\\s*)')
+              : '';
+            regexStr += sep + buildRecallTokenPattern(w, wordIdx === 0);
+            wordIdx += 1;
+          }
+        }
+      }
+      if (!regexStr) return null;
+      try {
+        const re = new RegExp(`(?<![A-Za-z0-9'’])(${regexStr})(?![A-Za-z0-9'’])`, 'i');
+        const m = re.exec(sent);
+        if (!m) return null;
+        return {
+          matched: m[1],
+          before: sent.slice(0, m.index),
+          after: sent.slice(m.index + m[1].length)
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function buildWordSkeletonHint(phraseStr) {
+      const words = String(phraseStr || '').trim().split(/\s+/).filter(Boolean);
+      return words.map(w => {
+        const clean = w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+        if (!clean) return w;
+        if (clean.length <= 1) return clean;
+        return clean[0] + '_'.repeat(Math.min(5, clean.length - 1));
+      }).join('  ');
+    }
+
+    function normalizeRecallChunk(str) {
+      return expandPhraseContractions(str)
+        .replace(/^to\s+/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeRecallSurface(str) {
+      return normalizeForCompare(str)
+        .replace(/-/g, ' ')
+        .replace(/'/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function evaluateRecallAnswer(rawTyped, step) {
+      const normTyped = normalizeRecallChunk(rawTyped);
+      const surfTyped = normalizeRecallSurface(rawTyped);
+      if (!normTyped && !surfTyped) return { isCorrect: false, hadTypo: false };
+
+      const acceptedForms = step?.acceptedForms || [];
+      const acceptedNorms = acceptedForms.map(normalizeRecallChunk).filter(Boolean);
+      const acceptedSurfs = acceptedForms.map(normalizeRecallSurface).filter(Boolean);
+
+      if ((normTyped && acceptedNorms.includes(normTyped)) || (surfTyped && acceptedSurfs.includes(surfTyped))) {
+        return { isCorrect: true, hadTypo: false };
+      }
+
+      const pairs = [
+        ...acceptedNorms.map(acc => [normTyped, acc]),
+        ...acceptedSurfs.map(acc => [surfTyped, acc])
+      ];
+      for (const [typed, acc] of pairs) {
+        if (!typed || !acc) continue;
+        const maxDist = acc.length >= 16 ? 2 : (acc.length >= 7 ? 1 : 0);
+        if (maxDist > 0 && levenshteinDistance(typed, acc) <= maxDist) {
+          return { isCorrect: true, hadTypo: true };
+        }
+      }
+      return { isCorrect: false, hadTypo: false };
+    }
+
+    // ---- Local-Mic Voice Shadowing Controller (Listen & Echo) ----
+    const LexisEcho = (() => {
+      let sessionGen = 0;
+      let mediaStream = null;
+      let mediaRecorder = null;
+      let recognition = null;
+      let chunks = [];
+      const recordedUrls = new Set();
+      let selfAudioEl = null;
+      let autoStopTimer = null;
+      let isRecording = false;
+      let activeStep = null;
+
+      function isSpeechRecognitionSupported() {
+        return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+      }
+
+      function isMediaRecorderSupported() {
+        return Boolean(
+          navigator.mediaDevices &&
+          typeof navigator.mediaDevices.getUserMedia === 'function' &&
+          typeof window.MediaRecorder !== 'undefined'
+        );
+      }
+
+      function stopSelfPlayback() {
+        if (selfAudioEl) {
+          try {
+            selfAudioEl.pause();
+            selfAudioEl.currentTime = 0;
+          } catch (_) {}
+        }
+      }
+
+      function revokeUrl(url) {
+        if (!url) return;
+        recordedUrls.delete(url);
+        try { URL.revokeObjectURL(url); } catch (_) {}
+      }
+
+      function releaseActiveDevices() {
+        if (autoStopTimer) {
+          clearTimeout(autoStopTimer);
+          autoStopTimer = null;
+        }
+        if (recognition) {
+          try {
+            recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
+            recognition.abort();
+          } catch (_) {}
+          recognition = null;
+        }
+        if (mediaRecorder) {
+          try {
+            mediaRecorder.ondataavailable = null;
+            mediaRecorder.onstop = null;
+            if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+          } catch (_) {}
+          mediaRecorder = null;
+        }
+        if (mediaStream) {
+          try {
+            mediaStream.getTracks().forEach(t => t.stop());
+          } catch (_) {}
+          mediaStream = null;
+        }
+        if (activeStep) {
+          activeStep.isRecording = false;
+          activeStep = null;
+        }
+        isRecording = false;
+      }
+
+      function cleanup(revokeRecordings = false) {
+        sessionGen += 1;
+        stopSelfPlayback();
+        releaseActiveDevices();
+        if (revokeRecordings) {
+          Array.from(recordedUrls).forEach(url => {
+            try { URL.revokeObjectURL(url); } catch (_) {}
+          });
+          recordedUrls.clear();
+        }
+      }
+
+      function scoreTranscript(spoken, targetText, item) {
+        const spokenWords = normalizeRecallChunk(spoken).split(' ').filter(Boolean);
+        const targetWords = normalizeRecallChunk(targetText).split(' ').filter(Boolean);
+        if (spokenWords.length === 0 || targetWords.length === 0) {
+          return { pct: 0, passed: false };
+        }
+        const spokenSet = new Set(spokenWords);
+        let hits = 0;
+        targetWords.forEach(tw => {
+          if (spokenSet.has(tw) || spokenWords.some(sw => tw.length >= 5 && levenshteinDistance(sw, tw) <= 1)) {
+            hits += 1;
+          }
+        });
+        const pct = Math.min(100, Math.round((hits / targetWords.length) * 100));
+        const hasCorePhrase = checkSandboxDraftContainsPhrase(spoken, item);
+        return {
+          pct,
+          passed: pct >= 65 || (hasCorePhrase && pct >= 50)
+        };
+      }
+
+      async function start(step, onUpdate) {
+        if (isRecording) {
+          stop(step, onUpdate);
+          return;
+        }
+        clearPracticeAutoPlayTimer();
+        LexisVoice.stop();
+        stopSelfPlayback();
+        releaseActiveDevices();
+
+        const myGen = ++sessionGen;
+        activeStep = step;
+        if (step.selfAudioUrl) {
+          revokeUrl(step.selfAudioUrl);
+          step.selfAudioUrl = null;
+        }
+        step.micError = null;
+        step.transcript = '';
+        step.matchPct = 0;
+        step.sttEvaluated = false;
+        step.hasRecording = false;
+        step.isRecording = true;
+        isRecording = true;
+        chunks = [];
+        onUpdate();
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRec) {
+          try {
+            const rec = new SpeechRec();
+            rec.lang = 'en-US';
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.onresult = (ev) => {
+              if (myGen !== sessionGen) return;
+              let full = '';
+              for (let i = 0; i < ev.results.length; i++) {
+                full += (ev.results[i][0]?.transcript || '') + ' ';
+              }
+              step.transcript = full.trim();
+              if (step.transcript) {
+                const scored = scoreTranscript(step.transcript, step.echoText, step.item);
+                step.matchPct = scored.pct;
+                step.sttEvaluated = true;
+              } else {
+                step.matchPct = 0;
+                step.sttEvaluated = false;
+              }
+              onUpdate();
+            };
+            rec.onerror = (ev) => {
+              if (myGen !== sessionGen) return;
+              if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+                step.micError = 'Microphone or speech permission was declined. You can skip without penalty below.';
+              }
+            };
+            rec.start();
+            recognition = rec;
+          } catch (_) {
+            recognition = null;
+          }
+        }
+
+        if (isMediaRecorderSupported()) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (myGen !== sessionGen || !isRecording) {
+              try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+              return;
+            }
+            mediaStream = stream;
+            const mr = new MediaRecorder(stream);
+            mr.ondataavailable = (ev) => {
+              if (myGen === sessionGen && ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            mr.onstop = () => {
+              if (myGen !== sessionGen) {
+                try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+                return;
+              }
+              if (chunks.length > 0) {
+                if (step.selfAudioUrl) revokeUrl(step.selfAudioUrl);
+                const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+                const nextUrl = URL.createObjectURL(blob);
+                recordedUrls.add(nextUrl);
+                step.selfAudioUrl = nextUrl;
+                step.hasRecording = true;
+              }
+              step.isRecording = false;
+              isRecording = false;
+              releaseActiveDevices();
+              onUpdate();
+            };
+            mr.start();
+            mediaRecorder = mr;
+          } catch (_) {
+            if (myGen !== sessionGen) return;
+            step.isRecording = false;
+            isRecording = false;
+            releaseActiveDevices();
+            step.micError = "Microphone access unavailable — tap \"Can't speak right now\" below to skip cleanly.";
+            onUpdate();
+            return;
+          }
+        } else if (!recognition) {
+          step.isRecording = false;
+          isRecording = false;
+          step.micError = "Voice recording is unsupported in this browser — tap \"Can't speak right now\" to skip without penalty.";
+          onUpdate();
+          return;
+        }
+
+        autoStopTimer = setTimeout(() => {
+          if (myGen === sessionGen && isRecording) stop(step, onUpdate);
+        }, 10000);
+      }
+
+      function stop(step = null, onUpdate = null) {
+        if (!isRecording) return;
+        isRecording = false;
+        if (step) step.isRecording = false;
+        if (recognition) {
+          try { recognition.stop(); } catch (_) {}
+          recognition = null;
+        }
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          try { mediaRecorder.stop(); } catch (_) {}
+          return;
+        }
+        // Invalidate any still-pending getUserMedia request so its tracks stop immediately on resolve
+        sessionGen += 1;
+        releaseActiveDevices();
+        if (onUpdate) onUpdate();
+      }
+
+      function playSelfRecording(url) {
+        if (!url) return;
+        LexisVoice.stop();
+        stopSelfPlayback();
+        selfAudioEl = new Audio(url);
+        selfAudioEl.play().catch(() => {});
+      }
+
+      return {
+        isSpeechRecognitionSupported,
+        isMediaRecorderSupported,
+        scoreTranscript,
+        start,
+        stop,
+        stopSelfPlayback,
+        playSelfRecording,
+        cleanup,
+        getRecordedUrlCount: () => recordedUrls.size
+      };
+    })();
+
+    function isProductionStep(step) {
+      if (!step) return false;
+      if (step.type === 'recall') return !step.showHint;
+      if (step.type === 'builder') return Boolean(step.unhinted && !step.revealedIdiomHint);
+      if (step.type === 'echo') return true;
+      if (step.type === 'sandbox') return checkSandboxDraftContainsPhrase(step.draft, step.item);
+      if (step.type === 'listen') return step.listenSubmode === 'dictation';
+      return false;
     }
 
     function syncDialogueTurnFields(step) {
@@ -5174,6 +6304,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       step.partnerSpeaker = t.partnerLine.speaker || 'Colleague';
       step.partnerText = t.partnerLine.text || step.item.upgraded;
       step.replySpeaker = t.replyLine.speaker || 'You';
+      step.isOpeningLinePrompt = Boolean(t.isOpeningLinePrompt);
       step.dialogueChoices = t.choices;
       step.dialogueCorrectIdx = t.correctIdx;
     }
@@ -5186,6 +6317,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         isRetry: Boolean(extra.isRetry),
         visited: false,
         answered: false,
+        skipped: false,
         feedback: null,
         selectedIdx: null,
         selectedId: null,
@@ -5194,10 +6326,31 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         showHint: false,
         wordBank: [],
         selectedWord: null,
+        // Builder state
         builderTarget: '',
         builderChunks: [],
         builderBank: [],
         builderPicked: [],
+        unhinted: false,
+        revealedIdiomHint: false,
+        // Full-chunk recall state
+        hasInlineBlank: false,
+        contextBefore: '',
+        contextAfter: '',
+        expectedDisplay: '',
+        acceptedForms: [],
+        wordCount: 0,
+        skeleton: '',
+        // Listen & Echo state
+        echoText: '',
+        isRecording: false,
+        hasRecording: false,
+        selfAudioUrl: null,
+        transcript: '',
+        matchPct: 0,
+        sttEvaluated: false,
+        micError: null,
+        // Upgrade & Listen state
         quizOrder: [0, 1, 2, 3],
         listenSubmode: 'match',
         listenAudioText: '',
@@ -5220,6 +6373,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         partnerSpeaker: '',
         partnerText: '',
         replySpeaker: '',
+        isOpeningLinePrompt: false,
         dialogueChoices: [],
         dialogueCorrectIdx: 0,
         // Sandbox state
@@ -5260,6 +6414,24 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           [bank[0], bank[1]] = [bank[1], bank[0]];
         }
         step.builderBank = bank;
+        step.unhinted = (item.srsStage || 0) >= 2;
+      } else if (type === 'recall') {
+        const canonicalForms = getCanonicalPhraseForms(item);
+        const span = extractPhraseSpanInSentence(item.upgraded, item.phrase);
+        const acceptedSet = new Set(canonicalForms);
+        step.expectedDisplay = canonicalForms[0] || getCleanPhraseLabel(item);
+        if (span && span.matched) {
+          step.hasInlineBlank = true;
+          step.expectedDisplay = span.matched;
+          step.contextBefore = span.before;
+          step.contextAfter = span.after;
+          acceptedSet.add(span.matched);
+        }
+        step.acceptedForms = Array.from(acceptedSet);
+        step.wordCount = step.expectedDisplay.trim().split(/\s+/).filter(Boolean).length;
+        step.skeleton = buildWordSkeletonHint(step.expectedDisplay);
+      } else if (type === 'echo') {
+        step.echoText = (item.upgraded || item.speechText || item.phrase).trim();
       } else if (type === 'match') {
         const pairItems = (extra.pairs && extra.pairs.length >= 2) ? extra.pairs.slice(0, 4) : [item];
         step.matchLeft = shuffleArray(pairItems.map(p => ({
@@ -5290,41 +6462,90 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           : ['Register: Natural tone.', 'Collocation: Accurate phrasing.', 'Cadence: Smooth rhythm.'];
         step.rubricChecked = step.rubric.map(() => false);
       } else if (type === 'dialogue') {
-        const richDlg = (item.dialogues || []).find(d => (d.lines || []).length >= 2) || item.dialogues?.[0];
+        const dialogues = Array.isArray(item.dialogues) ? item.dialogues : [];
+        let richDlg = dialogues.find(d => (d.lines || []).length >= 2 && matchesTargetExpression(d.lines[1].text, item))
+          || dialogues.find(d => (d.lines || []).length >= 2)
+          || dialogues[0];
         const lines = richDlg?.lines || [];
         if (lines.length >= 2) {
-          step.dialogueContext = richDlg.context || 'In Conversation';
+          step.dialogueContext = richDlg.context || `${item.category || 'Conversation'} · ${item.register || 'Natural'}`;
+          const isFormalReg = ['workplace', 'diplomatic', 'nuanced'].includes(String(item.register || '').toLowerCase());
+          const contrastingFoil = shuffleArray(appState.items.filter(other => {
+            if (other.id === item.id) return false;
+            const r = String(other.register || '').toLowerCase();
+            return isFormalReg ? (r === 'slang' || r === 'casual') : (r === 'diplomatic' || r === 'workplace');
+          }))[0];
+
           const allTexts = new Set(lines.map(l => l.text));
           const turns = [];
           for (let li = 0; li + 1 < lines.length; li += 2) {
-            const partnerLine = lines[li];
-            const replyLine = lines[li + 1];
+            const firstHasIdiom = matchesTargetExpression(lines[li].text, item) && !matchesTargetExpression(lines[li + 1].text, item);
+            const partnerLine = firstHasIdiom ? lines[li + 1] : lines[li];
+            const replyLine = firstHasIdiom ? lines[li] : lines[li + 1];
             const historyLines = lines.slice(0, li);
             const closingLine = (li + 2 === lines.length - 1) ? lines[li + 2] : null;
             const correctText = replyLine.text;
-            const distractorPool = [];
+
+            const rawChoices = [
+              {
+                text: correctText,
+                explanation: `Nails the ${item.register || 'natural'} register — ${item.nuance || 'idiomatic and crisp.'}`,
+                isCorrect: true
+              }
+            ];
+
             if (Array.isArray(item.quizOptions)) {
               item.quizOptions.forEach((opt, qIdx) => {
-                if (qIdx !== item.quizCorrectIndex && opt && opt !== correctText && !distractorPool.includes(opt) && distractorPool.length < 2) {
-                  distractorPool.push(opt);
+                if (qIdx !== item.quizCorrectIndex && opt && opt !== correctText && rawChoices.length < 2) {
+                  rawChoices.push({
+                    text: opt,
+                    explanation: item.quizExplanations?.[qIdx] || 'Grammatically understandable, but sounds like a flat textbook/L1 calque.',
+                    isCorrect: false
+                  });
                 }
               });
             }
+
+            if (contrastingFoil) {
+              const foilText = contrastingFoil.dialogues?.[0]?.lines?.[1]?.text || contrastingFoil.upgraded;
+              if (foilText && !allTexts.has(foilText)) {
+                rawChoices.push({
+                  text: foilText,
+                  explanation: `Register clash: “${getCleanPhraseLabel(contrastingFoil)}” (${contrastingFoil.register || 'different'} tone) clashes with this ${item.register || 'conversational'} setting.`,
+                  isCorrect: false
+                });
+              }
+            }
+
             pickContextualDistractors(item, 14).forEach(other => {
+              if (rawChoices.length >= 4) return;
               const alt = other.dialogues?.[0]?.lines?.[1]?.text || other.upgraded;
-              if (alt && alt !== correctText && !allTexts.has(alt) && !distractorPool.includes(alt) && distractorPool.length < 3) {
-                distractorPool.push(alt);
+              if (alt && !allTexts.has(alt) && !rawChoices.some(rc => normalizeForCompare(rc.text) === normalizeForCompare(alt))) {
+                rawChoices.push({
+                  text: alt,
+                  explanation: `Different meaning — “${getCleanPhraseLabel(other)}” means: ${getShortEnglishCue(other)}`,
+                  isCorrect: false
+                });
               }
             });
-            const shuffled = shuffleArray([
-              { text: correctText, isCorrect: true },
-              ...distractorPool.slice(0, 3).map(text => ({ text, isCorrect: false }))
-            ]);
+
+            const uniqueChoices = [];
+            const seenNorm = new Set();
+            rawChoices.forEach(ch => {
+              const k = normalizeForCompare(ch.text);
+              if (k && !seenNorm.has(k) && uniqueChoices.length < 4) {
+                seenNorm.add(k);
+                uniqueChoices.push(ch);
+              }
+            });
+
+            const shuffled = shuffleArray(uniqueChoices);
             turns.push({
               historyLines,
               partnerLine,
               replyLine,
               closingLine,
+              isOpeningLinePrompt: firstHasIdiom,
               choices: shuffled,
               correctIdx: Math.max(0, shuffled.findIndex(c => c.isCorrect)),
               chosenIdx: null,
@@ -5340,6 +6561,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         }
       }
       return step;
+    }
+
+    function pickAdaptiveModeForCard(card, fallbackMode) {
+      if (card && (card.srsStage || 0) >= 4 && (card.productionHits || 0) === 0) {
+        return fallbackMode === 'builder' ? 'builder' : 'recall';
+      }
+      return fallbackMode;
     }
 
     function startUnitLesson(unitId, chunkIdx = null) {
@@ -5364,17 +6592,18 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         steps.push(createStep('brief', selected[0], { unit }));
       }
 
-      // Interleaved Teach -> Recall waves so learners never get cold-quizzed on unseen expressions
+      // Interleaved Teach -> Recall/Production waves so learners never get cold-quizzed on unseen expressions
       const splitAt = Math.ceil(selected.length / 2);
       const wave1 = selected.slice(0, splitAt);
       const wave2 = selected.slice(splitAt);
-      const modeRotation = ['upgrade', 'cloze', 'builder', 'listen'];
+      const modeRotation = ['upgrade', 'cloze', 'builder', 'recall', 'listen'];
       const exposures = new Map(selected.map(c => [c.id, 0]));
       const bump = (id) => { if (exposures.has(id)) exposures.set(id, (exposures.get(id) || 0) + 1); };
 
       wave1.filter(c => c.status === 'new').forEach(c => steps.push(createStep('teach', c)));
       wave1.forEach((c, idx) => {
-        steps.push(createStep(modeRotation[idx % modeRotation.length], c));
+        const mode = pickAdaptiveModeForCard(c, modeRotation[idx % modeRotation.length]);
+        steps.push(createStep(mode, c));
         bump(c.id);
       });
 
@@ -5389,7 +6618,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       }
 
       wave2.forEach((c, idx) => {
-        steps.push(createStep(modeRotation[(splitAt + idx) % modeRotation.length], c));
+        const mode = pickAdaptiveModeForCard(c, modeRotation[(splitAt + idx) % modeRotation.length]);
+        steps.push(createStep(mode, c));
         bump(c.id);
       });
 
@@ -5399,7 +6629,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       selected.forEach((c, idx) => {
         while ((exposures.get(c.id) || 0) < 2) {
-          steps.push(createStep(modeRotation[(idx + 2) % modeRotation.length], c));
+          const mode = pickAdaptiveModeForCard(c, modeRotation[(idx + 2) % modeRotation.length]);
+          steps.push(createStep(mode, c));
           bump(c.id);
         }
       });
@@ -5432,17 +6663,22 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
     function startDailyReview() {
       const due = getDueItems();
+      const gated = appState.items.filter(i => i.srsStage === 4 && (i.productionHits || 0) === 0 && !due.some(d => d.id === i.id));
+      const tricky = getTrickyItems().filter(i => !due.some(d => d.id === i.id) && !gated.some(g => g.id === i.id));
       const activeCards = getUnitCards(appState.activeUnitId);
-      let pool = [...due, ...activeCards.filter(c => !due.some(d => d.id === c.id))];
-      if (pool.length < 5) pool = [...pool, ...shuffleArray(appState.items)];
+      let pool = [...due, ...gated, ...tricky, ...activeCards];
+      if (pool.length < 6) pool = [...pool, ...shuffleArray(appState.items)];
       const seen = new Set();
-      const unique = pool.filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; }).slice(0, 6);
+      const unique = pool.filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; }).slice(0, 7);
       if (!unique.length) { showToast('No expressions available yet.'); return; }
 
       const steps = [];
       if (unique.length >= 4) steps.push(createStep('match', unique[0], { pairs: unique.slice(0, 4) }));
-      const modes = ['upgrade', 'cloze', 'dialogue', 'builder', 'listen', 'sandbox'];
-      unique.forEach((c, idx) => steps.push(createStep(modes[idx % modes.length], c)));
+      const modes = ['recall', 'upgrade', 'dialogue', 'builder', 'cloze', 'listen', 'sandbox'];
+      unique.forEach((c, idx) => {
+        const mode = pickAdaptiveModeForCard(c, modes[idx % modes.length]);
+        steps.push(createStep(mode, c));
+      });
 
       openLessonSession({
         kind: 'review',
@@ -5453,24 +6689,43 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       });
     }
 
+    function getPracticeScopePool(scope = appState.reviewScope) {
+      if (scope === 'unit') return getUnitCards(appState.activeUnitId);
+      if (scope === 'due') {
+        const due = getDueItems();
+        return due.length ? due : appState.items.filter(i => i.status === 'practicing');
+      }
+      if (scope === 'tricky') {
+        const tricky = getTrickyItems();
+        return tricky.length ? tricky : appState.items.filter(i => i.status === 'practicing');
+      }
+      if (scope === 'starred') {
+        return getStarredItems();
+      }
+      if (scope === 'today') {
+        return appState.todayIds.map(id => appState.itemsById.get(id)).filter(Boolean);
+      }
+      if (['Everyday', 'Workplace', 'Syntax'].includes(scope)) {
+        return appState.items.filter(i => i.category === scope);
+      }
+      if (['B2-C1', 'C1', 'C2'].includes(scope)) {
+        return appState.items.filter(i => getCefrStage(i.cefr) === scope);
+      }
+      return appState.items.slice();
+    }
+
     function startFocusedDrill(mode, explicitScope = null) {
       const scope = explicitScope || appState.reviewScope;
-      let pool = [];
-      if (scope === 'unit') pool = getUnitCards(appState.activeUnitId);
-      else if (scope === 'due') {
-        pool = getDueItems();
-        if (!pool.length) { showToast('Due queue clear — drilling your active unit.'); pool = getUnitCards(appState.activeUnitId); }
-      } else if (scope === 'today') {
-        pool = appState.todayIds.map(id => appState.itemsById.get(id)).filter(Boolean);
-      } else if (['Everyday', 'Workplace', 'Syntax'].includes(scope)) {
-        pool = appState.items.filter(i => i.category === scope);
-      } else if (['B2-C1', 'C1', 'C2'].includes(scope)) {
-        pool = appState.items.filter(i => getCefrStage(i.cefr) === scope);
-      } else {
-        pool = appState.items.slice();
+      let pool = getPracticeScopePool(scope);
+      if (!pool.length) {
+        const fallbackLabel = scope === 'starred'
+          ? 'No ★ Saved bookmarks yet — drilling your active unit.'
+          : (scope === 'tricky' ? 'No ⚡ Tricky items yet — drilling your active unit.' : 'Queue clear — drilling your active unit.');
+        showToast(fallbackLabel);
+        pool = getUnitCards(appState.activeUnitId);
       }
       if (!pool.length) pool = appState.items.slice();
-      const shuffled = shuffleArray(pool);
+      const shuffled = scope === 'today' ? pool.slice() : shuffleArray(pool);
       if (!shuffled.length) { showToast('No expressions available.'); return; }
 
       let steps = [];
@@ -5484,16 +6739,18 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           if (batch.length >= 2) steps.push(createStep('match', batch[0], { pairs: batch }));
         }
       } else if (mode === 'mixed-spotlight') {
-        const rot = ['upgrade', 'cloze', 'builder', 'listen', 'dialogue'];
-        shuffled.slice(0, 5).forEach((c, idx) => {
+        const rot = ['recall', 'upgrade', 'cloze', 'builder', 'dialogue', 'listen', 'recall'];
+        shuffled.slice(0, 7).forEach((c, idx) => {
           if (c.status === 'new') steps.push(createStep('teach', c));
-          steps.push(createStep(rot[idx % rot.length], c));
+          steps.push(createStep(pickAdaptiveModeForCard(c, rot[idx % rot.length]), c));
         });
       } else {
         steps = shuffled.slice(0, 6).map(c => createStep(mode, c));
       }
 
       const titles = {
+        recall: 'Full-Chunk Phrase Recall ★',
+        echo: 'Listen & Echo Shadowing ★',
         upgrade: 'Precision Upgrade',
         dialogue: 'Real-Life Dialogues',
         cloze: 'Context Cloze',
@@ -5501,11 +6758,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         match: 'Match Pairs',
         listen: 'Listening Lab',
         sandbox: 'Active Sandbox',
-        'mixed-spotlight': "Today's Spotlight Lesson"
+        'mixed-spotlight': "Today's Spotlight Practice"
       };
 
       openLessonSession({
         kind: 'drill',
+        scope,
+        mode,
         title: titles[mode] || 'Practice Drill',
         unitId: scope === 'unit' ? appState.activeUnitId : null,
         steps,
@@ -5522,11 +6781,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
     function practicePlayListenAudio(slow = false) {
       clearPracticeAutoPlayTimer();
+      LexisEcho.stopSelfPlayback();
       const step = currentLessonStep();
       if (!step || !step.item) return;
       const textToPlay = step.type === 'listen'
         ? step.listenAudioText
-        : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase));
+        : (step.type === 'echo'
+          ? step.echoText
+          : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase)));
       if (!textToPlay) return;
       LexisVoice.speak({
         text: textToPlay,
@@ -5541,6 +6803,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       closeStreakPopover();
       clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
+      LexisEcho.cleanup(true);
       LexisVoice.stop();
       LexisVoice.unlock();
       appState.lesson = {
@@ -5555,7 +6818,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         xpCommitted: 0,
         bonusAwarded: false,
         lessonCounted: false,
-        finished: false
+        finished: false,
+        srsSessionMap: new Map()
       };
       document.body.classList.add('overlay-open');
       document.getElementById('lesson-overlay')?.classList.remove('hidden');
@@ -5566,6 +6830,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
     function closeLesson() {
       clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
+      LexisEcho.cleanup(true);
       LexisVoice.stop();
       appState.lesson = null;
       document.body.classList.remove('overlay-open');
@@ -5588,13 +6853,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         LexisVoice.prefetchDialogue(step.item.dialogues[0].lines, 'US', true);
       }
 
-      if (step.type === 'teach' || step.type === 'listen' || step.type === 'dialogue') {
+      if (step.type === 'teach' || step.type === 'listen' || step.type === 'echo' || step.type === 'dialogue') {
         const expectedStep = step;
         autoAudioTimer = setTimeout(() => {
           autoAudioTimer = null;
           if (
             currentLessonStep() === expectedStep &&
             !expectedStep.answered &&
+            !expectedStep.isRecording &&
             !appState.speakingKey &&
             !appState.loadingAudioKey
           ) {
@@ -5609,6 +6875,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (step.type === 'brief' || step.type === 'teach') return true;
       if (step.type === 'upgrade') return step.selectedIdx !== null;
       if (step.type === 'cloze') return step.useKeyboard ? step.typedValue.trim().length > 0 : Boolean(step.selectedWord);
+      if (step.type === 'recall') return step.typedValue.trim().length > 0;
+      if (step.type === 'echo') return Boolean(step.sttEvaluated || step.hasRecording);
       if (step.type === 'builder') return step.builderPicked.length > 0;
       if (step.type === 'dialogue') return step.selectedIdx !== null;
       if (step.type === 'listen') {
@@ -5711,6 +6979,36 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         return;
       }
 
+      if (step.type === 'recall') {
+        const raw = step.typedValue.trim();
+        if (!raw) return;
+        const evalRes = evaluateRecallAnswer(raw, step);
+        const fullSentence = item.upgraded || item.phrase;
+        await finalizeGradedStep(step, evalRes.isCorrect, {
+          title: evalRes.isCorrect
+            ? (evalRes.hadTypo ? `Accepted (exact: “${step.expectedDisplay}”)` : 'Full idiom recalled!')
+            : `Expected “${step.expectedDisplay}”`,
+          text: evalRes.isCorrect
+            ? `“${fullSentence}” — ${item.nuance}`
+            : `“${fullSentence}”`,
+          speakText: fullSentence,
+          xpOverride: evalRes.isCorrect ? (step.showHint ? 10 : 15) : 0
+        });
+        return;
+      }
+
+      if (step.type === 'echo') {
+        if (step.isRecording) {
+          LexisEcho.stop(step, () => renderLesson());
+          return;
+        }
+        if (step.sttEvaluated) {
+          const scored = LexisEcho.scoreTranscript(step.transcript, step.echoText, item);
+          await gradeEchoStep(scored.passed);
+        }
+        return;
+      }
+
       if (step.type === 'upgrade') {
         if (step.selectedIdx === null) return;
         const origIdx = step.quizOrder[step.selectedIdx] ?? step.selectedIdx;
@@ -5748,7 +7046,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         await finalizeGradedStep(step, isOk, {
           title: isOk ? 'Natural cadence!' : 'Natural word order:',
           text: isOk ? item.nuance : `“${step.builderTarget}”`,
-          speakText: step.builderTarget
+          speakText: step.builderTarget,
+          xpOverride: isOk && isProductionStep(step) ? 15 : 10
         });
         return;
       }
@@ -5756,6 +7055,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (step.type === 'dialogue') {
         if (step.selectedIdx === null || step.turnAnswered) return;
         const correct = step.dialogueChoices[step.dialogueCorrectIdx];
+        const chosen = step.dialogueChoices[step.selectedIdx];
         const isOk = step.selectedIdx === step.dialogueCorrectIdx;
         const curTurn = step.dialogueTurns?.[step.turnIdx];
         const totalTurns = step.dialogueTurns?.length || 1;
@@ -5767,7 +7067,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           step.feedback = {
             state: isOk ? 'ok' : 'err',
             title: isOk ? 'Natural reply!' : 'Best reply in context:',
-            text: `“${correct?.text || item.upgraded}”`
+            text: isOk ? (chosen?.explanation || `“${correct?.text || item.upgraded}”`) : `${chosen?.explanation ? chosen.explanation + ' — ' : ''}Best: “${correct?.text || item.upgraded}”`
           };
           renderLesson();
           if (correct?.text) LexisVoice.speak({ text: correct.text, accent: 'US', key: 'dlg-turn', silent: true });
@@ -5776,9 +7076,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
         const priorMistake = (step.dialogueTurns || []).slice(0, step.turnIdx).some(t => t.wasCorrect === false);
         const overallOk = !priorMistake && isOk;
+        const detailText = overallOk
+          ? (chosen?.explanation || item.nuance)
+          : `${chosen?.explanation ? chosen.explanation + ' — ' : ''}Natural choice: “${correct?.text || item.upgraded}”`;
         await finalizeGradedStep(step, overallOk, {
-          title: overallOk ? 'Smooth conversation!' : 'Natural reply in context:',
-          text: overallOk ? item.nuance : `“${correct?.text || item.upgraded}” — ${item.nuance}`,
+          title: overallOk ? 'Smooth conversation!' : 'Watch register & phrasing:',
+          text: detailText,
           speakText: correct?.text || item.upgraded
         });
         return;
@@ -5794,7 +7097,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           await finalizeGradedStep(step, isOk, {
             title: isOk ? 'Sharp ear!' : 'Spoken line:',
             text: `“${step.listenAudioText}”`,
-            speakText: null
+            speakText: null,
+            xpOverride: isOk ? 15 : 0
           });
         } else {
           if (!step.selectedId) return;
@@ -5806,6 +7110,19 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           });
         }
       }
+    }
+
+    async function gradeEchoStep(passed) {
+      const step = currentLessonStep();
+      if (!step || step.type !== 'echo' || step.answered) return;
+      LexisEcho.stop(step);
+      const pctNote = step.sttEvaluated ? ` (${step.matchPct}% phrase match)` : '';
+      await finalizeGradedStep(step, passed, {
+        title: passed ? `Clear cadence${pctNote}!` : 'Queued for another shadowing pass',
+        text: `Studio line: “${step.echoText}”`,
+        speakText: passed ? null : step.echoText,
+        xpOverride: passed ? 15 : 0
+      });
     }
 
     async function gradeSandboxStep(nailedIt) {
@@ -5839,15 +7156,25 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         }
       }
 
+      const prodStep = isProductionStep(step);
+      const srsOut = step.item ? await recordExerciseOutcome(step.item.id, isOk, prodStep, Boolean(step.isRetry)) : null;
+      let srsBadge = '';
+      if (srsOut) {
+        if (srsOut.promotedToMastered) srsBadge = '★ Mastered · 21d';
+        else if (srsOut.gatedByProduction) srsBadge = 'Stage 4 · Pass 1 ★ drill to Master';
+        else if (srsOut.lapsedFromMastered) srsBadge = '⚡ Lapsed → Stage 3 · 1d';
+        else srsBadge = `SRS Stage ${srsOut.nextStage}/5 · ${srsOut.intervalLabel}`;
+      }
+
       step.feedback = {
         state: isOk ? 'ok' : 'err',
         title: comboBonus ? `${fb.title} (+${comboBonus} XP combo!)` : fb.title,
-        text: fb.text + (!isOk && !step.isRetry ? " We'll revisit this before you finish." : '')
+        text: fb.text + (!isOk && !step.isRetry ? " We'll revisit this before you finish." : ''),
+        srsBadge
       };
 
       renderLesson();
       if (fb.speakText) LexisVoice.speak({ text: fb.speakText, accent: 'US', key: 'dock-auto', silent: true });
-      await recordExerciseOutcome(step.item.id, isOk);
     }
 
     async function handleFlashcardGrade(known) {
@@ -5866,9 +7193,25 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         PracticeSound.tap();
         if (!step.isRetry) L.steps.push(createStep('flashcard', step.item, { isRetry: true }));
       }
-      const saveP = recordExerciseOutcome(step.item.id, known);
+      const saveP = recordExerciseOutcome(step.item.id, known, false, Boolean(step.isRetry));
       advanceLessonStep();
       await saveP;
+    }
+
+    function skipCurrentLessonStep() {
+      const L = appState.lesson;
+      const step = currentLessonStep();
+      if (!L || !step) return;
+      const wasAudioOrMic = step.type === 'echo' || step.type === 'listen';
+      LexisEcho.cleanup(false);
+      LexisVoice.stop();
+      step.skipped = true;
+      if (wasAudioOrMic) {
+        showToast(step.type === 'echo'
+          ? 'Skipped voice step — combo & SRS preserved'
+          : 'Skipped audio step — combo & SRS preserved');
+      }
+      advanceLessonStep();
     }
 
     function previousLessonStep() {
@@ -5876,6 +7219,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!L) return;
       clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
+      LexisEcho.cleanup(false);
       LexisVoice.stop();
       if (L.finished) {
         if (!L.steps.length) return;
@@ -5897,6 +7241,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!Number.isFinite(idx) || idx < 0 || idx > L.maxIndex || idx >= L.steps.length) return;
       clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
+      LexisEcho.cleanup(false);
       LexisVoice.stop();
       L.finished = false;
       L.index = idx;
@@ -5909,6 +7254,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (!L || L.finished) return;
       clearPracticeAutoPlayTimer();
       clearTimeout(matchFlashTimer);
+      LexisEcho.cleanup(false);
       LexisVoice.stop();
       LexisVoice.unlock();
       L.completedCount++;
@@ -5995,7 +7341,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         const maxIdx = Math.max(L.maxIndex || 0, L.index);
         railEl.innerHTML = L.steps.map((st, sIdx) => {
           const isCurrent = !L.finished && sIdx === L.index;
-          const isDone = L.finished || sIdx < L.index || (sIdx <= maxIdx && Boolean(st?.answered || st?.visited));
+          const isDone = L.finished || sIdx < L.index || (sIdx <= maxIdx && Boolean(st?.answered || st?.visited || st?.skipped));
           const cls = isCurrent ? 'is-current' : (isDone ? 'is-done' : '');
           return `<button type="button" data-action="lesson-jump-step" data-step="${sIdx}" ${sIdx <= maxIdx ? '' : 'disabled'} class="step-seg ${cls}" aria-label="Go to step ${sIdx + 1}"></button>`;
         }).join('');
@@ -6063,8 +7409,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       const step = currentLessonStep();
       if (!step) return;
-      const item = step.item;
+      const item = step.item ? (appState.itemsById.get(step.item.id) || step.item) : null;
       const retryPill = step.isRetry ? `<span class="pill pill-practicing">Let's lock this in</span>` : '';
+      const prodPill = isProductionStep(step) ? `<span class="pill pill-cefr" title="Active-production drill — unlocks Stage 5 Mastered">★ Production</span>` : '';
+      const starSlot = item && step.type !== 'match' && step.type !== 'brief' ? starBtnHtml(item) : '';
       const secPl = item ? getSecondaryPolishCue(item) : '';
 
       if (step.type === 'brief') {
@@ -6096,7 +7444,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       } else if (step.type === 'teach') {
         const dlg = item.dialogues?.[0];
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>New Expression</span></div>
+          <div class="step-kicker"><span>New Expression</span>${starSlot}</div>
           <div class="teach-card">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.4rem;">
               ${cefrPillHtml(item.cefr)}
@@ -6144,12 +7492,98 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             ` : ''}
           </div>
         `;
+      } else if (step.type === 'recall') {
+        const blankLabel = step.answered
+          ? step.expectedDisplay
+          : (step.typedValue.trim() || `${step.wordCount} word${step.wordCount === 1 ? '' : 's'}`);
+        const promptHtml = step.hasInlineBlank
+          ? `${escapeHtml(step.contextBefore)}<span class="cloze-blank">${escapeHtml(blankLabel)}</span>${escapeHtml(step.contextAfter)}`
+          : `Produce the idiomatic expression (${step.wordCount} word${step.wordCount === 1 ? '' : 's'})`;
+
+        stageEl.innerHTML = `
+          <div class="step-kicker">
+            <span>Full-Chunk Phrase Recall</span>
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              ${prodPill}
+              ${retryPill}
+              ${starSlot}
+            </div>
+          </div>
+          <h2 class="step-prompt">${promptHtml}</h2>
+          <div class="contrast-flat">
+            <span class="label-caps">Meaning to Express (${escapeHtml(item.register || item.category)})</span>
+            <p style="font-size:0.95rem;color:var(--ink);font-weight:500;">“${escapeHtml(item.flat)}”</p>
+            ${secPl ? `<p style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
+          </div>
+          <input id="lesson-text-input" type="text" value="${escapeAttr(step.typedValue)}" ${step.answered ? 'readonly' : ''} class="text-input" placeholder="Type the full ${step.wordCount}-word idiom…" autocomplete="off" autocapitalize="none" spellcheck="false">
+          ${step.showHint ? `<div class="skeleton-hint" title="Word-skeleton hint (disables ★ production credit)">💡 ${escapeHtml(step.skeleton)}</div>` : ''}
+          ${!step.answered ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+              <button type="button" data-action="lesson-toggle-hint" class="btn btn-ghost btn-sm" style="padding-left:0;">
+                ${step.showHint ? 'Hide word skeleton (H)' : '💡 Show word skeleton hint (H)'}
+              </button>
+              <span style="font-size:0.74rem;color:var(--muted);">${step.showHint ? 'Hint shown — standard SRS credit' : 'Unhinted recall unlocks Stage 5 Mastered ★'}</span>
+            </div>
+          ` : ''}
+        `;
+      } else if (step.type === 'echo') {
+        stageEl.innerHTML = `
+          <div class="step-kicker">
+            <span>Listen &amp; Echo · Voice Shadowing</span>
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              ${prodPill}
+              ${retryPill}
+              ${starSlot}
+            </div>
+          </div>
+          <div class="ear-stage-box">
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:center;">
+              ${cefrPillHtml(item.cefr)}
+              <span class="pill">${escapeHtml(item.register || item.category)}</span>
+              ${item.ipa ? `<span class="mono" style="font-size:0.78rem;color:var(--muted);">${escapeHtml(item.ipa)}</span>` : ''}
+            </div>
+            <p class="serif" style="font-size:1.35rem;font-weight:500;color:var(--ink);line-height:1.38;max-width:52ch;">
+              “${highlightPhraseInText(step.echoText, item.phrase)}”
+            </p>
+            ${secPl ? `<div style="font-size:0.78rem;color:var(--muted);"><strong>PL:</strong> ${escapeHtml(secPl)}</div>` : ''}
+            <div class="audio-hero-row" style="justify-content:center;">
+              <button type="button" data-action="speak" data-speak="${escapeAttr(step.echoText)}" data-accent="US" data-audio-key="ech-us" class="audio-big-btn">
+                ${SVG.speaker}<span>Hear Native (US)</span>
+              </button>
+              ${audioChipHtml({ text: step.echoText, accent: 'UK', key: 'ech-uk', label: 'Hear UK' })}
+              ${audioChipHtml({ text: step.echoText, accent: 'US', rate: '0.75', key: 'ech-slow', label: '0.75× Slow' })}
+            </div>
+            ${!step.answered ? `
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.6rem;margin-top:0.25rem;">
+                <button type="button" data-action="lesson-echo-record" class="echo-rec-btn ${step.isRecording ? 'is-recording' : ''}">
+                  <span>${step.isRecording ? '■ Stop Recording (R)' : (step.hasRecording || step.sttEvaluated ? '● Shadow Again (R)' : '● Tap to Shadow Aloud (R)')}</span>
+                </button>
+                ${step.selfAudioUrl ? `
+                  <button type="button" data-action="lesson-echo-self" class="btn btn-sm">▶ Hear Yourself</button>
+                ` : ''}
+              </div>
+            ` : (step.selfAudioUrl ? `
+              <div><button type="button" data-action="lesson-echo-self" class="btn btn-sm">▶ Hear Yourself</button></div>
+            ` : '')}
+            ${step.sttEvaluated && step.transcript ? `
+              <div class="guide-box" style="width:100%;text-align:left;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                  <span class="label-caps" style="margin:0;">Heard by Local Speech Engine</span>
+                  <span class="pill ${step.matchPct >= 65 ? 'pill-mastered' : 'pill-practicing'}">${step.matchPct}% match</span>
+                </div>
+                <p style="margin-top:0.25rem;font-weight:500;">“${escapeHtml(step.transcript)}”</p>
+              </div>
+            ` : ''}
+            ${step.micError ? `<p style="font-size:0.8rem;color:var(--warn);">${escapeHtml(step.micError)}</p>` : `<p style="font-size:0.76rem;color:var(--muted);">100% private in-browser mic — compare your rhythm &amp; intonation side-by-side.</p>`}
+          </div>
+        `;
       } else if (step.type === 'upgrade') {
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>Precision Upgrade · Textbook → Native</span>${retryPill}</div>
+          <div class="step-kicker"><span>Precision Upgrade · Textbook → Native</span><div style="display:flex;align-items:center;gap:0.4rem;">${retryPill}${starSlot}</div></div>
           <div class="contrast-flat">
             <span class="label-caps">Upgrade this flat phrasing to sound natural</span>
             <p class="serif" style="font-size:1.25rem;color:var(--ink);margin-top:0.2rem;">“${escapeHtml(item.quizPrompt || item.flat)}”</p>
+            ${secPl ? `<p style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
           </div>
           <div class="choice-list">
             ${step.quizOrder.map((origIdx, dispIdx) => {
@@ -6184,6 +7618,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             <div style="display:flex;align-items:center;gap:0.4rem;">
               ${retryPill}
               ${!step.answered ? `<button type="button" data-action="lesson-cloze-mode" class="btn btn-sm">${step.useKeyboard ? 'Word Bank' : '⌨ Type instead'}</button>` : ''}
+              ${starSlot}
             </div>
           </div>
           <h2 class="step-prompt">${rendered}</h2>
@@ -6216,25 +7651,36 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           if (step.builderPicked.includes(bIdx) && !step.answered) return `<span class="word-tile-ghost">${escapeHtml(chunk)}</span>`;
           return `<button type="button" data-action="lesson-pick-tile" data-idx="${bIdx}" ${step.answered ? 'disabled' : ''} class="word-tile">${escapeHtml(chunk)}</button>`;
         }).join('');
+        const hideIdiomCue = step.unhinted && !step.revealedIdiomHint && !step.answered;
+        const headerCue = hideIdiomCue
+          ? 'Express this naturally using the idiomatic clause (unhinted)'
+          : `Express this naturally using “${escapeHtml(getCleanPhraseLabel(item))}”`;
 
         stageEl.innerHTML = `
           <div class="step-kicker">
             <span>Build the Natural Sentence</span>
-            <div style="display:flex;gap:0.4rem;">
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              ${prodPill}
               ${retryPill}
               ${!step.answered && step.builderPicked.length ? `<button type="button" data-action="lesson-clear-tiles" class="btn btn-ghost btn-sm">Clear</button>` : ''}
+              ${starSlot}
             </div>
           </div>
           <div class="contrast-flat">
-            <span class="label-caps">Express this naturally using “${escapeHtml(getCleanPhraseLabel(item))}”</span>
-            <p style="font-size:0.98rem;color:var(--ink);font-weight:500;">“${escapeHtml(item.flat)}”</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+              <span class="label-caps" style="margin:0;">${headerCue}</span>
+              ${hideIdiomCue ? `<button type="button" data-action="lesson-reveal-builder-idiom" class="btn btn-ghost btn-sm" style="padding:0.15rem 0.45rem;min-height:26px;">💡 Peek idiom (H)</button>` : ''}
+            </div>
+            <p style="font-size:0.98rem;color:var(--ink);font-weight:500;margin-top:0.2rem;">“${escapeHtml(item.flat)}”</p>
+            ${secPl ? `<p style="font-size:0.8rem;color:var(--muted);margin-top:0.25rem;"><strong>PL:</strong> ${escapeHtml(secPl)}</p>` : ''}
           </div>
           <div class="answer-tray">${placedHtml}</div>
           <div class="tile-bank">${bankHtml}</div>
         `;
       } else if (step.type === 'match') {
+        const rightHeader = appState.cueMode === 'en' ? 'Plain English Paraphrase' : 'Meaning / Polish Cue';
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>Match Pairs · Audio + Meaning</span></div>
+          <div class="step-kicker"><span>Match Pairs · ${escapeHtml(rightHeader)}</span></div>
           <h2 class="step-prompt" style="font-size:1.35rem;">Tap an English expression, then its meaning</h2>
           <div class="match-grid">
             <div class="match-col">
@@ -6245,11 +7691,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             </div>
             <div class="match-col">
               ${step.matchRight.map(t => {
+                const live = appState.itemsById.get(t.id);
+                const dynLabel = live ? getPrimaryCue(live) : t.label;
+                const dynSub = live ? getSecondaryPolishCue(live) : (appState.cueMode === 'en' ? '' : t.sub);
                 const cls = step.matchedIds.includes(t.id) ? 'matched' : (step.wrongPair?.right === t.id ? 'wrong' : (step.selectedRightId === t.id ? 'selected' : ''));
                 return `
                   <button type="button" data-action="lesson-match-pick" data-side="right" data-id="${escapeAttr(t.id)}" ${step.matchedIds.includes(t.id) ? 'disabled' : ''} class="match-tile ${cls}" style="font-weight:500;font-size:0.8rem;">
-                    <span>${escapeHtml(t.label)}</span>
-                    ${t.sub ? `<span style="font-size:0.72rem;color:var(--muted);margin-top:0.18rem;">PL: ${escapeHtml(t.sub)}</span>` : ''}
+                    <span>${escapeHtml(dynLabel)}</span>
+                    ${dynSub ? `<span style="font-size:0.72rem;color:var(--muted);margin-top:0.18rem;">PL: ${escapeHtml(dynSub)}</span>` : ''}
                   </button>
                 `;
               }).join('')}
@@ -6270,6 +7719,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           </div>
         `).join('');
 
+        const promptRoleNote = step.isOpeningLinePrompt
+          ? `Pick the natural opening line (${escapeHtml(step.replySpeaker)}) that leads to ${escapeHtml(step.partnerSpeaker)}'s reply`
+          : `Your turn (${escapeHtml(step.replySpeaker)}): pick the natural native reply`;
+
         const replyBubble = isResolved && correctReply ? `
           <div class="speech-bubble speech-bubble-self speech-bubble-current">
             ${audioChipHtml({ text: correctReply.text, accent: 'US', key: 'dlg-rep', label: 'Play', primary: true })}
@@ -6280,18 +7733,18 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           </div>
         ` : `
           <div class="speech-bubble speech-bubble-reply">
-            <span>Your turn (${escapeHtml(step.replySpeaker)}): pick the natural native reply</span>
+            <span>${promptRoleNote}</span>
           </div>
         `;
 
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>Real-Life Dialogue · ${escapeHtml(step.dialogueContext)}</span>${retryPill}</div>
+          <div class="step-kicker"><span>Real-Life Dialogue · ${escapeHtml(step.dialogueContext)}</span><div style="display:flex;align-items:center;gap:0.4rem;">${retryPill}${starSlot}</div></div>
           <div class="dialogue-stage">
             ${historyHtml}
             <div class="speech-bubble ${!isResolved ? 'speech-bubble-current' : ''}">
               ${audioChipHtml({ text: step.partnerText, accent: 'US', key: 'dlg-partner', label: 'Play', primary: true })}
               <div style="flex:1;min-width:0;">
-                <div style="font-size:0.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;">${escapeHtml(step.partnerSpeaker)}</div>
+                <div style="font-size:0.73rem;font-weight:700;color:var(--muted);text-transform:uppercase;">${escapeHtml(step.partnerSpeaker)}${step.isOpeningLinePrompt ? ' (Replies next)' : ''}</div>
                 <div class="serif" style="font-size:1.18rem;font-weight:500;margin-top:0.1rem;">${escapeHtml(step.partnerText)}</div>
               </div>
             </div>
@@ -6304,10 +7757,14 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
                 if (idx === step.dialogueCorrectIdx) cls = 'is-correct';
                 else if (idx === step.selectedIdx) cls = 'is-wrong';
               } else if (idx === step.selectedIdx) cls = 'selected';
+              const showExp = isResolved && ch.explanation && (idx === step.dialogueCorrectIdx || idx === step.selectedIdx);
               return `
                 <button type="button" data-action="lesson-select-dialogue" data-idx="${idx}" ${isResolved ? 'disabled' : ''} class="choice-card ${cls}">
                   <span class="choice-key">${idx + 1}</span>
-                  <span>${escapeHtml(ch.text)}</span>
+                  <span>
+                    <span>${escapeHtml(ch.text)}</span>
+                    ${showExp ? `<span class="choice-exp">${escapeHtml(ch.explanation)}</span>` : ''}
+                  </span>
                 </button>
               `;
             }).join('')}
@@ -6318,9 +7775,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         stageEl.innerHTML = `
           <div class="step-kicker">
             <span>Listening Lab</span>
-            <div class="seg-tabs">
-              <button type="button" data-action="lesson-listen-mode" data-submode="match" ${step.answered ? 'disabled' : ''} class="seg-tab ${!isDict ? 'active' : ''}">Choose</button>
-              <button type="button" data-action="lesson-listen-mode" data-submode="dictation" ${step.answered ? 'disabled' : ''} class="seg-tab ${isDict ? 'active' : ''}">Type</button>
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              ${prodPill}
+              <div class="seg-tabs">
+                <button type="button" data-action="lesson-listen-mode" data-submode="match" ${step.answered ? 'disabled' : ''} class="seg-tab ${!isDict ? 'active' : ''}">Choose</button>
+                <button type="button" data-action="lesson-listen-mode" data-submode="dictation" ${step.answered ? 'disabled' : ''} class="seg-tab ${isDict ? 'active' : ''}">Type ★</button>
+              </div>
+              ${starSlot}
             </div>
           </div>
           <div class="ear-stage-box">
@@ -6345,12 +7806,13 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
                   if (c.id === item.id) cls = 'is-correct';
                   else if (c.id === step.selectedId) cls = 'is-wrong';
                 } else if (c.id === step.selectedId) cls = 'selected';
+                const choicePl = getSecondaryPolishCue(c);
                 return `
                   <button type="button" data-action="lesson-select-listen" data-id="${escapeAttr(c.id)}" ${step.answered ? 'disabled' : ''} class="choice-card ${cls}">
                     <span class="choice-key">${idx + 1}</span>
                     <span>
                       <strong style="display:block;">${escapeHtml(getCleanPhraseLabel(c))}</strong>
-                      <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(getPrimaryCue(c))}</span>
+                      <span style="font-size:0.8rem;color:var(--muted);">${escapeHtml(getPrimaryCue(c))}${choicePl ? ` · PL: ${escapeHtml(choicePl)}` : ''}</span>
                     </span>
                   </button>
                 `;
@@ -6361,7 +7823,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       } else if (step.type === 'sandbox') {
         const detected = checkSandboxDraftContainsPhrase(step.draft, item);
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>Active Production Sandbox</span>${retryPill}</div>
+          <div class="step-kicker"><span>Active Production Sandbox</span><div style="display:flex;align-items:center;gap:0.4rem;">${prodPill}${retryPill}${starSlot}</div></div>
           <div class="teach-card">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
               <div>
@@ -6376,7 +7838,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             <p style="font-size:0.9rem;color:var(--ink-soft);">${escapeHtml(item.sandboxPrompt)}</p>
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
               <span id="sandbox-detect-pill" class="pill ${detected ? 'pill-mastered' : ''}">
-                ${detected ? '✓ Target phrase detected' : `Try including “${escapeHtml(getCleanPhraseLabel(item))}”`}
+                ${detected ? '✓ Target phrase detected (★ Production)' : `Try including “${escapeHtml(getCleanPhraseLabel(item))}”`}
               </span>
               ${!step.revealed ? `<button type="button" data-action="sandbox-insert-phrase" style="font-size:0.78rem;font-weight:700;color:var(--primary);">+ Insert phrase</button>` : ''}
             </div>
@@ -6403,7 +7865,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         `;
       } else if (step.type === 'flashcard') {
         stageEl.innerHTML = `
-          <div class="step-kicker"><span>Quick Flashcard</span>${retryPill}</div>
+          <div class="step-kicker"><span>Quick Flashcard</span><div style="display:flex;align-items:center;gap:0.4rem;">${retryPill}${starSlot}</div></div>
           <div class="flashcard-surface" data-action="flip-flashcard">
             <div style="display:flex;gap:0.4rem;">
               ${cefrPillHtml(item.cefr)}
@@ -6454,6 +7916,27 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
             <button type="button" id="btn-lesson-primary" data-action="lesson-check" class="btn btn-primary" style="${fwdStyle}">${step.type === 'brief' ? 'Got It — Start Practice' : 'Got It, Continue'}</button>
           </div>
         `;
+      } else if (step.type === 'echo' && !step.answered) {
+        dockSlot.innerHTML = (step.hasRecording || step.sttEvaluated) ? `
+          <div class="dock-actions" style="width:100%;">
+            <div style="display:flex;align-items:center;gap:0.25rem;">
+              ${prevDockBtn}
+              <button type="button" data-action="lesson-skip" class="btn btn-ghost">Can't speak right now</button>
+            </div>
+            <div style="display:flex;gap:0.45rem;flex:1;justify-content:flex-end;">
+              <button type="button" data-action="lesson-echo-grade" data-passed="0" class="btn">Retry Later</button>
+              <button type="button" id="btn-lesson-primary" data-action="lesson-echo-grade" data-passed="1" class="btn btn-success">✓ Matched Cadence (+15 XP)</button>
+            </div>
+          </div>
+        ` : `
+          <div class="dock-actions">
+            <div style="display:flex;align-items:center;gap:0.25rem;">
+              ${prevDockBtn}
+              <button type="button" data-action="lesson-skip" class="btn btn-ghost">Can't speak right now</button>
+            </div>
+            <button type="button" data-action="lesson-echo-record" class="btn btn-primary" style="flex:1;max-width:250px;">${step.isRecording ? '■ Stop Recording' : '● Record Shadow'}</button>
+          </div>
+        `;
       } else if (step.type === 'sandbox' && step.revealed && !step.answered) {
         dockSlot.innerHTML = `
           <div class="dock-actions" style="width:100%;">
@@ -6482,7 +7965,10 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         dockSlot.innerHTML = `
           <div class="dock-feedback">
             <div style="flex:1;">
-              <div class="dock-fb-title">${escapeHtml(fb.title)}</div>
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <div class="dock-fb-title">${escapeHtml(fb.title)}</div>
+                ${fb.srsBadge ? `<span class="pill ${fb.state === 'ok' ? 'pill-mastered' : 'pill-practicing'}">${escapeHtml(fb.srsBadge)}</span>` : ''}
+              </div>
               <div class="dock-fb-text">${escapeHtml(fb.text)}</div>
             </div>
             ${dockSpeak ? `
@@ -6521,7 +8007,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         `;
       }
 
-      if (((step.type === 'cloze' && step.useKeyboard) || (step.type === 'listen' && step.listenSubmode === 'dictation')) && !step.answered) {
+      if (((step.type === 'cloze' && step.useKeyboard) || step.type === 'recall' || (step.type === 'listen' && step.listenSubmode === 'dictation')) && !step.answered) {
         const inp = document.getElementById('lesson-text-input');
         if (inp && window.innerWidth >= 768) {
           inp.focus();
@@ -6721,7 +8207,44 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       else if (appState.view === 'library') renderLibraryView();
     }
 
-    // ==================== DELEGATED EVENT CONTROLLER ====================
+    // ==================== SPOTLIGHT INTERACTION HELPERS & DELEGATED EVENT CONTROLLER ====================
+    function setSpotlightMode(mode) {
+      appState.spotlightMode = mode === 'recall' ? 'recall' : 'study';
+      appState.todayBridgeOpen = false;
+      try { localStorage.setItem(STORAGE.SPOTLIGHT_MODE, appState.spotlightMode); } catch (_) {}
+      renderLearnView();
+    }
+
+    function revealSpotlightRecallCard(itemId) {
+      if (!itemId) return;
+      appState.revealedRecallIds.add(itemId);
+      renderLearnView();
+    }
+
+    async function gradeSpotlightRecallCard(itemId, known) {
+      if (!itemId) return;
+      await recordExerciseOutcome(itemId, Boolean(known), false, false);
+      stepSpotlightCard(1);
+    }
+
+    function stepSpotlightCard(delta) {
+      const len = Math.max(1, appState.todayIds.length);
+      if (delta > 0 && appState.todayIndex === len - 1 && !appState.todayBridgeOpen) {
+        appState.todayBridgeOpen = true;
+        renderLearnView();
+        return;
+      }
+      if (appState.todayBridgeOpen && delta < 0) {
+        appState.todayBridgeOpen = false;
+        appState.todayIndex = len - 1;
+        renderLearnView();
+        return;
+      }
+      appState.todayBridgeOpen = false;
+      appState.todayIndex = (appState.todayIndex + delta + len) % len;
+      renderLearnView();
+    }
+
     document.addEventListener('pointerover', (e) => {
       const btn = e.target.closest?.('[data-action="speak"]');
       if (btn && btn.dataset.speak) {
@@ -6741,9 +8264,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (action === 'popover-open-review') { closeStreakPopover(); navigate('review'); return; }
       if (action === 'close-backdrop') { if (e.target === el) closeModal(el.dataset.modal); return; }
       if (action === 'close-modal') { closeModal(el.dataset.modal); return; }
+      if (action === 'toggle-immersion') { toggleImmersionMode(); return; }
+      if (action === 'toggle-star') { e.stopPropagation(); toggleItemStar(el.dataset.id || ''); return; }
       if (action === 'speak') {
         e.stopPropagation();
         clearPracticeAutoPlayTimer();
+        LexisEcho.stopSelfPlayback();
         const rateNum = el.dataset.rate ? Number(el.dataset.rate) : null;
         LexisVoice.speak({
           text: el.dataset.speak || '',
@@ -6756,6 +8282,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (action === 'speak-dialogue') {
         e.stopPropagation();
         clearPracticeAutoPlayTimer();
+        LexisEcho.stopSelfPlayback();
         const item = appState.itemsById.get(el.dataset.id || '');
         const dlg = item?.dialogues?.[Number(el.dataset.dlgIdx || 0)];
         if (dlg?.lines?.length) {
@@ -6792,19 +8319,27 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         renderLearnView();
         return;
       }
-      if (action === 'step-spotlight') {
-        const len = Math.max(1, appState.todayIds.length);
-        appState.todayIndex = (appState.todayIndex + Number(el.dataset.delta || 1) + len) % len;
+      if (action === 'set-spotlight-mode') { setSpotlightMode(el.dataset.mode || 'study'); return; }
+      if (action === 'reveal-spotlight-recall') { revealSpotlightRecallCard(el.dataset.id || ''); return; }
+      if (action === 'grade-spotlight-recall') { gradeSpotlightRecallCard(el.dataset.id || '', el.dataset.known === '1'); return; }
+      if (action === 'spotlight-review-first') {
+        appState.todayBridgeOpen = false;
+        appState.todayIndex = 0;
         renderLearnView();
         return;
       }
+      if (action === 'step-spotlight') { stepSpotlightCard(Number(el.dataset.delta || 1)); return; }
       if (action === 'shuffle-spotlight') {
         generateTodayBatch();
         renderLearnView();
-        showToast('Refreshed 5-phrase spotlight mix');
+        showToast(`Refreshed ${appState.todayIds.length}-phrase spotlight mix`);
         return;
       }
-      if (action === 'start-spotlight-drill') { startFocusedDrill('mixed-spotlight', 'today'); return; }
+      if (action === 'start-spotlight-drill') {
+        appState.todayBridgeOpen = false;
+        startFocusedDrill('mixed-spotlight', 'today');
+        return;
+      }
 
       // Course & Drill launchers
       if (action === 'start-unit-lesson') { startUnitLesson(el.dataset.unit || appState.activeUnitId); return; }
@@ -6888,7 +8423,8 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       if (action === 'replay-lesson') { if (appState.lesson?.replayFn) appState.lesson.replayFn(); return; }
       if (action === 'lesson-check') { checkCurrentStep(); return; }
       if (action === 'lesson-next-turn') { advanceDialogueTurn(); return; }
-      if (action === 'lesson-continue' || action === 'lesson-skip') { advanceLessonStep(); return; }
+      if (action === 'lesson-continue') { advanceLessonStep(); return; }
+      if (action === 'lesson-skip') { skipCurrentLessonStep(); return; }
       if (action === 'lesson-toggle-dlg') {
         const step = currentLessonStep();
         if (step) { step.showDialogue = !step.showDialogue; renderLesson(); }
@@ -6919,6 +8455,29 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (step && !step.answered) { step.showHint = !step.showHint; renderLesson(); }
         return;
       }
+      if (action === 'lesson-reveal-builder-idiom') {
+        const step = currentLessonStep();
+        if (step && step.type === 'builder' && !step.answered) {
+          step.revealedIdiomHint = true;
+          renderLesson();
+        }
+        return;
+      }
+      if (action === 'lesson-echo-record') {
+        const step = currentLessonStep();
+        if (step && step.type === 'echo' && !step.answered) {
+          LexisEcho.start(step, () => renderLesson());
+        }
+        return;
+      }
+      if (action === 'lesson-echo-self') {
+        const step = currentLessonStep();
+        if (step && step.selfAudioUrl) {
+          LexisEcho.playSelfRecording(step.selfAudioUrl);
+        }
+        return;
+      }
+      if (action === 'lesson-echo-grade') { gradeEchoStep(el.dataset.passed === '1'); return; }
       if (action === 'lesson-pick-tile') {
         const step = currentLessonStep();
         const idx = Number(el.dataset.idx);
@@ -6991,7 +8550,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (step) {
           step.typedValue = e.target.value;
           const blank = document.querySelector('.cloze-blank');
-          if (blank) blank.textContent = step.typedValue || '_____';
+          if (blank) {
+            const fallbackBlank = step.type === 'recall'
+              ? `${step.wordCount} word${step.wordCount === 1 ? '' : 's'}`
+              : '_____';
+            blank.textContent = step.typedValue.trim() || fallbackBlank;
+          }
           const btn = document.getElementById('btn-lesson-primary');
           if (btn) btn.disabled = !canSubmitCurrentStep(step);
         }
@@ -7003,7 +8567,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           const pill = document.getElementById('sandbox-detect-pill');
           if (pill) {
             pill.className = `pill ${detected ? 'pill-mastered' : ''}`;
-            pill.textContent = detected ? '✓ Target phrase detected' : `Try including “${getCleanPhraseLabel(step.item)}”`;
+            pill.textContent = detected ? '✓ Target phrase detected (★ Production)' : `Try including “${getCleanPhraseLabel(step.item)}”`;
           }
           const btn = document.getElementById('btn-lesson-primary');
           if (btn) btn.disabled = !canSubmitCurrentStep(step);
@@ -7025,7 +8589,9 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       } else if (id === 'select-cue-mode') {
         appState.cueMode = e.target.value || 'en_pl';
         localStorage.setItem(STORAGE.CUE_MODE, appState.cueMode);
+        syncCueToggleUI();
         renderAll();
+        if (appState.lesson) renderLesson();
         showToast('Updated meaning cue preference');
       } else if (id === 'voice-select-us' || id === 'voice-select-uk') {
         const settingKey = e.target.dataset.settingKey;
@@ -7049,11 +8615,25 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         if (streakOpen) { closeStreakPopover({ restoreFocus: true }); return; }
         if (openModalId) { closeModal(openModalId); return; }
         if (isTyping) { e.target.blur(); return; }
-        if (appState.lesson) { closeLesson(); return; }
+        if (appState.lesson) {
+          const activeStep = currentLessonStep();
+          if (activeStep?.isRecording) {
+            LexisEcho.stop(activeStep, () => renderLesson());
+            return;
+          }
+          closeLesson();
+          return;
+        }
         return;
       }
 
       if (openModalId || streakOpen) return;
+
+      if (!isTyping && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        toggleImmersionMode();
+        return;
+      }
 
       if (!appState.lesson) {
         if (isTyping) return;
@@ -7070,24 +8650,34 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
           navigate({ 1: 'learn', 2: 'review', 3: 'playbook', 4: 'library' }[e.key]);
           return;
         }
-        if (appState.view === 'learn' && appState.spotlightOpen && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-          e.preventDefault();
-          const len = Math.max(1, appState.todayIds.length);
-          appState.todayIndex = (appState.todayIndex + (e.key === 'ArrowRight' ? 1 : -1) + len) % len;
-          renderLearnView();
+        if (appState.view === 'learn' && appState.spotlightOpen && appState.todayIds.length > 0) {
+          const curId = appState.todayIds[((appState.todayIndex % appState.todayIds.length) + appState.todayIds.length) % appState.todayIds.length];
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            stepSpotlightCard(e.key === 'ArrowRight' ? 1 : -1);
+            return;
+          }
+          if (e.key === ' ' && tag !== 'BUTTON' && appState.spotlightMode === 'recall' && !appState.todayBridgeOpen && !appState.revealedRecallIds.has(curId)) {
+            e.preventDefault();
+            revealSpotlightRecallCard(curId);
+            return;
+          }
+          if (e.key.toLowerCase() === 'b' && curId) { e.preventDefault(); toggleItemStar(curId); return; }
+          if (e.key.toLowerCase() === 'm' && curId) { e.preventDefault(); cycleItemStatus(curId); return; }
         }
         return;
       }
 
       // Active Lesson Shortcuts
       const step = currentLessonStep();
-      if (e.key === 'Enter' && tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'SELECT') {
+      if ((e.key === 'Enter' || (e.key === ' ' && !isTyping)) && tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'SELECT') {
         if (appState.lesson.finished) { e.preventDefault(); closeLesson(); return; }
         if (!step) return;
         e.preventDefault();
         if (step.answered) { advanceLessonStep(); return; }
         if (step.type === 'dialogue' && step.turnAnswered && !step.answered) { advanceDialogueTurn(); return; }
         if (step.type === 'flashcard' && !step.flipped) { step.flipped = true; renderLesson(); return; }
+        if (step.type === 'echo' && (step.hasRecording || step.sttEvaluated)) { gradeEchoStep(true); return; }
         if (canSubmitCurrentStep(step)) checkCurrentStep();
         return;
       }
@@ -7096,7 +8686,7 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
 
       if (e.key === 'ArrowLeft') { e.preventDefault(); previousLessonStep(); return; }
       if (!step) return;
-      if (e.key === 'ArrowRight' && (step.answered || step.visited || appState.lesson.index < (appState.lesson.maxIndex || 0))) {
+      if (e.key === 'ArrowRight' && (step.answered || step.visited || step.skipped || appState.lesson.index < (appState.lesson.maxIndex || 0))) {
         e.preventDefault();
         advanceLessonStep();
         return;
@@ -7107,12 +8697,27 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
         renderLesson();
         return;
       }
-      if (e.key.toLowerCase() === 'h' && step.type === 'cloze' && !step.answered) {
+      if (e.key.toLowerCase() === 'h' && !step.answered) {
+        if (step.type === 'cloze' || step.type === 'recall') {
+          e.preventDefault();
+          step.showHint = !step.showHint;
+          renderLesson();
+          return;
+        }
+        if (step.type === 'builder' && step.unhinted && !step.revealedIdiomHint) {
+          e.preventDefault();
+          step.revealedIdiomHint = true;
+          renderLesson();
+          return;
+        }
+      }
+      if (e.key.toLowerCase() === 'r' && step.type === 'echo' && !step.answered) {
         e.preventDefault();
-        step.showHint = !step.showHint;
-        renderLesson();
+        LexisEcho.start(step, () => renderLesson());
         return;
       }
+      if (e.key.toLowerCase() === 'b' && step.item) { e.preventDefault(); toggleItemStar(step.item.id); return; }
+      if (e.key.toLowerCase() === 'm' && step.item) { e.preventDefault(); cycleItemStatus(step.item.id); return; }
       if (['1', '2', '3', '4', '5'].includes(e.key) && !step.answered) {
         const idx = Number(e.key) - 1;
         if (step.type === 'upgrade' && step.quizOrder[idx] !== undefined) { step.selectedIdx = idx; renderLesson(); }
@@ -7123,7 +8728,12 @@ Output ONLY a valid JSON array matching this exact schema (no markdown outside t
       }
       if (['a', 's', 'u'].includes(e.key.toLowerCase()) && step.item) {
         const k = e.key.toLowerCase();
-        const txt = step.type === 'listen' ? step.listenAudioText : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase));
+        LexisEcho.stopSelfPlayback();
+        const txt = step.type === 'listen'
+          ? step.listenAudioText
+          : (step.type === 'echo'
+            ? step.echoText
+            : (step.type === 'dialogue' ? step.partnerText : (step.item.speechText || step.item.phrase)));
         LexisVoice.speak({ text: txt, accent: k === 'u' ? 'UK' : 'US', rate: k === 's' ? 0.75 : null, key: `hk-${k}` });
       }
     });
